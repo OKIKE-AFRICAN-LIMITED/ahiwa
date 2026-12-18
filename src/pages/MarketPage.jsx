@@ -5,14 +5,19 @@ import Brand from '../components/Brand.jsx'
 import SceneErrorBoundary from '../components/SceneErrorBoundary.jsx'
 import SearchSheet from '../components/SearchSheet.jsx'
 import SoundButton from '../components/SoundButton.jsx'
+import SampleBadge from '../components/SampleBadge.jsx'
+import WelcomeOverlay from '../components/WelcomeOverlay.jsx'
 import { HALL } from '../data/market.js'
 import { detectQuality } from '../lib/quality.js'
 import { getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
+import { loadMarketScene } from '../lib/preload.js'
+import { usePageTitle } from '../lib/usePageTitle.js'
 
 // The 3D code (three.js) is the heaviest part of Ahiwa, so it loads only on
 // this page. Shop and seller pages open fast without it.
-const MarketScene = lazy(() => import('../components/market/MarketScene.jsx'))
+// Other pages start fetching it quietly in the background, so coming back is quick.
+const MarketScene = lazy(loadMarketScene)
 
 const NEAR = 4.5 // metres
 
@@ -23,6 +28,7 @@ function standingSpot(slot) {
 }
 
 export default function MarketPage() {
+  usePageTitle('')
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const version = useMarket()
@@ -32,6 +38,8 @@ export default function MarketPage() {
   const inputRef = useRef({ x: 0, y: 0 })
   const [nearest, setNearest] = useState(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [ready, setReady] = useState(false)
+  const handleReady = useCallback(() => setReady(true), [])
 
   // /?stall=A2-L starts the shopper in front of that stall (after booking,
   // leaving a shop, or "Walk there" in search). t makes a repeat jump work.
@@ -76,6 +84,7 @@ export default function MarketPage() {
     <div className="near-card" onPointerDown={(e) => e.stopPropagation()}>
       <div>
         <strong>{nearest.shop ? nearest.shop.name : nearest.tier === 'premium' ? 'Premium spot' : `Free stall ${nearest.id}`}</strong>
+        <SampleBadge shop={nearest.shop} />
         <p>
           {nearest.shop
             ? nearest.shop.tagline || `${nearest.shop.products.length} items for sale`
@@ -94,8 +103,8 @@ export default function MarketPage() {
 
   return (
     <div className="market">
-      <SceneErrorBoundary onBrowse={() => setSearchOpen(true)}>
-        <Suspense fallback={<div className="scene-loading">Opening the market…</div>}>
+      <SceneErrorBoundary onBrowse={() => navigate('/shops')}>
+        <Suspense fallback={null}>
           <MarketScene
             slots={slots}
             quality={quality}
@@ -104,9 +113,19 @@ export default function MarketPage() {
             nearestId={nearest?.id}
             onMove={handleMove}
             onSelect={openSlot}
+            onReady={handleReady}
           />
         </Suspense>
       </SceneErrorBoundary>
+
+      {/* Stays over the canvas until the first picture is drawn, then fades away. */}
+      <div className={`scene-loading ${ready ? 'scene-loading--done' : ''}`} aria-hidden={ready}>
+        <div className="scene-loading__inner">
+          <span className="scene-loading__spinner" aria-hidden="true" />
+          <span>Opening the market…</span>
+          <Link to="/shops" className="small">Or browse the shop list</Link>
+        </div>
+      </div>
 
       <header className="market__bar" onPointerDown={(e) => e.stopPropagation()}>
         <Brand />
@@ -117,6 +136,14 @@ export default function MarketPage() {
             <path d="M15 15l5 5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
           </svg>
         </button>
+        <Link to="/shops" className="icon-btn" aria-label="List of all shops" title="All shops">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="4" cy="6" r="1.4" fill="currentColor" />
+            <circle cx="4" cy="12" r="1.4" fill="currentColor" />
+            <circle cx="4" cy="18" r="1.4" fill="currentColor" />
+          </svg>
+        </Link>
         <SoundButton />
         <Link to="/sell" className="btn btn--small">Sell here</Link>
       </header>
@@ -130,6 +157,7 @@ export default function MarketPage() {
 
       <TouchJoystick inputRef={inputRef} />
       <SearchSheet open={searchOpen} onClose={closeSearch} onWalkTo={walkTo} />
+      <WelcomeOverlay />
     </div>
   )
 }

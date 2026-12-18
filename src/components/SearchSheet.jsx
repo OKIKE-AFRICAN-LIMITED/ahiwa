@@ -79,6 +79,7 @@ export default function SearchSheet({ open, onClose, onWalkTo }) {
                 <span className="result__dot" style={{ background: r.shop.color }} />
                 <div className="result__text">
                   <strong>{r.shop.name}</strong>
+                  {r.shop.sample && <span className="sample-badge">Sample shop</span>}
                   <small>
                     {r.shop.category} · Stall {r.shop.slotId} · {r.shop.products.length} item
                     {r.shop.products.length === 1 ? '' : 's'}

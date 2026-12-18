@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
+import SiteFooter from '../components/SiteFooter.jsx'
+import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
 import { CATEGORIES, SHOP_COLORS } from '../data/market.js'
 import { bookStall, formatPhone, getSeller, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 export default function BookStallPage() {
+  usePageTitle('Book a stall')
   useMarket()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -130,6 +133,7 @@ export default function BookStallPage() {
       )}
 
       <Link to="/" className="btn btn--ghost">Back to the market</Link>
+      <SiteFooter />
     </main>
   )
 }

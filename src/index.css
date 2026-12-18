@@ -227,3 +227,83 @@ h1, h2 { line-height: 1.15; }
   position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600;
   background: linear-gradient(#f6dfb8, #e9c89a);
 }
+
+/* ---------- added: trust pages, shop list, welcome, loading ---------- */
+.site-footer {
+  margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); display: grid; gap: 0.6rem;
+}
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.site-footer a { color: var(--clay); text-decoration: none; font-size: 0.92rem; padding: 0.2rem 0; }
+.site-footer a:hover { text-decoration: underline; }
+.site-footer p { margin: 0; }
+
+.sample-badge {
+  display: inline-block; justify-self: start; width: fit-content; margin-top: 0.15rem;
+  padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;
+  background: #fde7c7; color: #7c2d12; border: 1px solid #f4c58c;
+}
+.sample-badge--light { background: rgba(255,255,255,0.92); border-color: transparent; margin: 0.3rem 0 0.1rem; }
+.near-card .sample-badge { margin: 0.2rem 0; }
+.result__text .sample-badge { margin-top: 0.2rem; }
+
+.info h2 { margin: 0.6rem 0 0; font-size: 1.15rem; }
+.info p, .info ul, .info ol { margin: 0; line-height: 1.55; }
+.info ul, .info ol { padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+.info a { color: var(--clay); }
+.draft-note {
+  padding: 0.7rem 0.9rem; border-radius: 12px; background: #fff7e6; border: 1px dashed #e8b46a; font-size: 0.9rem;
+}
+.tba { color: var(--muted); }
+.faq { display: grid; gap: 0.5rem; }
+.faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem 0.9rem; }
+.faq summary { font-weight: 600; cursor: pointer; }
+.faq details p { margin-top: 0.5rem; color: var(--muted); }
+.contact-list { list-style: none; padding: 0; }
+
+.shop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+@media (min-width: 640px) { .shop-list { grid-template-columns: 1fr 1fr; } }
+.shop-card {
+  display: grid; gap: 0.5rem; padding: 0.85rem; background: #fff; border: 1px solid var(--line);
+  border-left: 6px solid var(--shop, var(--clay)); border-radius: 14px; align-content: start;
+}
+.shop-card p { margin: 0; }
+.shop-card__top { display: flex; gap: 0.7rem; align-items: flex-start; }
+.shop-card__swatch {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--shop, var(--clay)); color: #fff; font-weight: 800; font-size: 1.2rem;
+}
+.shop-card__text { display: grid; gap: 0.1rem; min-width: 0; }
+.shop-card__text small { color: var(--muted); }
+
+.welcome {
+  position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem;
+  background: rgba(27, 20, 16, 0.55); animation: fade-in 0.3s ease both; touch-action: auto;
+}
+.welcome__card {
+  width: min(100%, 440px); max-height: calc(100dvh - 2rem); overflow-y: auto; display: grid; gap: 0.7rem;
+  padding: 1.3rem 1.2rem; border-radius: 22px; background: var(--paper);
+  box-shadow: 0 20px 60px rgba(0,0,0,.35); border-top: 6px solid var(--clay);
+}
+.welcome__card h2, .welcome__card p { margin: 0; }
+.welcome__card a.small { color: var(--clay); justify-self: center; }
+.welcome__kicker { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--clay); }
+.welcome__list { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.45rem; line-height: 1.45; }
+.welcome__actions { display: grid; gap: 0.5rem; grid-template-columns: 1fr 1fr; }
+@media (max-width: 360px) { .welcome__actions { grid-template-columns: 1fr; } }
+
+.scene-loading { z-index: 5; transition: opacity 0.5s ease, visibility 0.5s; }
+.scene-loading--done { opacity: 0; visibility: hidden; pointer-events: none; }
+.scene-loading__inner { display: grid; gap: 0.7rem; justify-items: center; text-align: center; }
+.scene-loading__inner a { color: var(--clay); font-weight: 500; }
+.scene-loading__spinner {
+  width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(154, 52, 18, 0.2);
+  border-top-color: var(--clay); animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .scene-loading__spinner, .welcome { animation: none; }
+}
+.scene-error { z-index: 6; background: var(--paper); }
+.market__bar { z-index: 10; }
+.near-card, .hint, .joystick { z-index: 8; }

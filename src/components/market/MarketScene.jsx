@@ -9,7 +9,7 @@ import Crowd from './Crowd.jsx'
 
 const SKY = '#f6dfb8'
 
-export default function MarketScene({ slots, quality = 'high', inputRef, teleport, nearestId, onMove, onSelect }) {
+export default function MarketScene({ slots, quality = 'high', inputRef, teleport, nearestId, onMove, onSelect, onReady }) {
   const q = QUALITY[quality] ?? QUALITY.high
   const [dpr, setDpr] = useState(q.dpr[1])
 
@@ -20,6 +20,8 @@ export default function MarketScene({ slots, quality = 'high', inputRef, telepor
       gl={{ antialias: q.antialias, powerPreference: 'high-performance' }}
       camera={{ fov: 70, near: 0.1, far: 120 }}
       className="market-canvas"
+      // Two animation frames after the scene is set up, the first picture is on screen.
+      onCreated={() => requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()))}
     >
       {/* If the frame rate drops, lower the resolution; raise it again when there's room. */}
       <PerformanceMonitor

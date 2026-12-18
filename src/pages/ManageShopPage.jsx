@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
+import SiteFooter from '../components/SiteFooter.jsx'
+import { usePageTitle } from '../lib/usePageTitle.js'
 import ProductForm from '../components/ProductForm.jsx'
 import { CATEGORIES, SHOP_COLORS } from '../data/market.js'
 import {
@@ -16,6 +18,7 @@ import {
 import { useMarket } from '../lib/useMarket.js'
 
 export default function ManageShopPage() {
+  usePageTitle('Manage my shop')
   useMarket()
   const { shopId } = useParams()
   const [params] = useSearchParams()
@@ -32,7 +35,8 @@ export default function ManageShopPage() {
         <h1>You can’t manage this shop</h1>
         <p className="muted">Only the seller who booked a stall can change it, from the same phone or computer.</p>
         <Link to="/sell" className="btn">Go to your seller page</Link>
-      </main>
+        <SiteFooter />
+    </main>
     )
   }
 
@@ -135,6 +139,7 @@ export default function ManageShopPage() {
         <Link to="/sell" className="btn btn--ghost">Your seller page</Link>
         <Link to={`/?stall=${shop.slotId}`} className="btn btn--ghost">See your stall</Link>
       </div>
+      <SiteFooter />
     </main>
   )
 }

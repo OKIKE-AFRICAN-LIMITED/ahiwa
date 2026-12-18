@@ -134,7 +134,7 @@ export function updateSeller(patch) {
 // ---------- shops and stalls ----------
 
 export function getShops() {
-  return [...SEED_SHOPS, ...readOwnShops()]
+  return [...SEED_SHOPS.map((s) => ({ ...s, sample: true })), ...readOwnShops()]
 }
 
 export function getShop(shopId) {

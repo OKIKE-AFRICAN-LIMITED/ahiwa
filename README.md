@@ -30,6 +30,26 @@ This repository is the **starter structure**: a working skeleton to build on, no
   are marked premium and are not bookable yet (they become paid spots later).
 - **Lighter on phones**: phones get no shadows, a smaller crowd and a lower resolution, which drops further if the
   frame rate falls. The 3D code loads only on the market page, so shop and seller pages open quickly.
+- **A plain list of every shop** (`/shops`) with search and category filters, for phones that can't show 3D or
+  anyone who just wants to find something fast. Each shop links to its page and to its stall in 3D.
+- **A short welcome** the first time someone opens the market: what Ahiwa is, how buying and selling work, and
+  that sample shops are examples. Shown once per browser.
+- **Information pages**: About, How it works, FAQ, Contact, Terms, Privacy and Seller terms and pricing, linked from a
+  footer on every page. Terms, Privacy and Seller terms are drafts, not legal advice.
+- **Sample shops are labelled** everywhere (list, search, near-card, shop page). Their order buttons are shown but
+  switched off, since they have no real seller.
+- **Page titles and a share picture** (`public/og-image.png`), so links look right when shared on WhatsApp and social apps.
+- **Smoother loading**: a loading screen stays over the market until the first picture is drawn, then fades. Other
+  pages fetch the 3D code quietly in the background, so returning to the market is quicker.
+
+### Details still to fill in
+
+Edit `src/data/site.js`. Anything left empty shows as "to be announced" on the site:
+
+- `SITE`: who runs Ahiwa, contact email, contact WhatsApp number, location.
+- `PRICING`: how many sellers get a free stall, how long it stays free, premium spot price, street naming price,
+  new section fee, commission, and how many days' notice sellers get before prices change. Pay-ahead discounts
+  (6 and 12 months) are set to 10% and 20% as placeholders.
 
 Sellers, shops and products are saved only in the browser for now (localStorage), so Ahiwa runs with no server,
 no accounts and no cost. `supabase/migrations/20261218153000_init.sql` sets up the shared database that replaces it (see `supabase/README.md`).
@@ -115,10 +135,11 @@ supabase/
 
 1. **Shared backend** so sellers, shops and products are real for everyone, on any phone: a free Supabase project
    with the tables in `supabase/migrations/20261218153000_init.sql`, phone or email sign-in, and photo storage.
-2. **Hosting** on a free plan (for example Vercel) so the market has a link people can open.
-3. **Better 3D**: product photos on the counters, a minimap, and more market details.
-4. **Paid premium spots** by the entrance and main walkway, and later a small cut per sale.
-5. **More halls** once the first hall is busy.
+2. **Real shops**: replace the sample shops with real sellers, real photos and WhatsApp numbers.
+3. **A custom domain** instead of the vercel.app address.
+4. **Better 3D**: product photos on the counters, a minimap, and more market details.
+5. **Paid premium spots** by the entrance and main walkway, and later a small cut per sale.
+6. **More halls** once the first hall is busy.
 
 ---
 

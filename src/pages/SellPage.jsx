@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
+import SiteFooter from '../components/SiteFooter.jsx'
+import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
 import { formatPhone, getMyShops, getSeller, getSlots, updateSeller } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 // The seller's home: sign up, then see your shops, book a stall and manage products.
 export default function SellPage() {
+  usePageTitle('Sell on Ahiwa')
   useMarket()
   const seller = getSeller()
   const shops = getMyShops()
@@ -22,6 +25,9 @@ export default function SellPage() {
           <p className="muted">
             Get a stall in the market, add your products with photos and prices, and buyers order from you on
             WhatsApp. Basic stalls are free while Ahiwa launches.
+          </p>
+          <p className="small">
+            <Link to="/how-it-works">How Ahiwa works</Link> · <Link to="/sell/terms">Seller terms and pricing</Link>
           </p>
           <SellerSignUp />
         </>
@@ -69,6 +75,7 @@ export default function SellPage() {
         </>
       )}
       <Link to="/" className="btn btn--ghost">Back to the market</Link>
+      <SiteFooter />
     </main>
   )
 }

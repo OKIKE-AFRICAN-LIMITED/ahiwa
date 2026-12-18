@@ -16,7 +16,7 @@ export default class SceneErrorBoundary extends Component {
       <div className="scene-error">
         <h2>The 3D market couldn't open on this device</h2>
         <p className="muted">
-          Your browser may have 3D graphics turned off. You can still book a stall or visit a shop.
+          Your browser may have 3D graphics turned off. You can still see every shop as a list, or open a stall.
         </p>
         <div className="row">
           {this.props.onBrowse && (
