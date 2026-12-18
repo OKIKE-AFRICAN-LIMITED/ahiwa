@@ -9,14 +9,26 @@ This repository is the **starter structure**: a working skeleton to build on, no
 
 ## What works today
 
-- **Walkable 3D market hall** with an entrance arch, a main walkway and 8 stall spots (5 filled with sample shops).
+- **An open-air Nigerian market in 3D**: red earth, a paved walkway, striped stall awnings, painted signboards,
+  bunting and bulbs overhead, a green-and-white gate, shade trees and shoppers walking about.
+  Each stall shows goods that match its category (fabric bolts, soup bowls, carvings, phones and so on).
+- **Market sounds** made in the browser (crowd murmur, distant voices, a talking drum), off until you tap the
+  speaker button, with a mute.
 - **Walking controls**: W A S D or arrow keys on a computer, an on-screen joystick on a phone, drag to look around.
-- **Walk up to a stall** and a card offers *Enter shop*. Tapping a stall does the same.
-- **Shop pages** (`/shop/:shopId`) listing the seller's products and prices.
-- **Stall booking** (`/book`): a seller picks a free spot, names the shop, picks a category and awning colour, and their stall appears in the hall.
-- **Free and premium spots**: basic stalls are free at launch. The spots by the entrance and along the main walkway are marked premium and are not bookable yet (they become paid spots later).
+  Stalls are solid, so you walk around them, not through them.
+- **Quick search** beside the walk: find a shop or product by name, word or category, then *Walk there* to jump to
+  its stall or open the shop. With no words it lists every shop, so it also works when 3D can't start.
+- **Shop pages** (`/shop/:shopId`) with product photos, descriptions and prices, and an **Order on WhatsApp**
+  button on every product that opens a chat with the seller and a message already written.
+- **Sellers** (`/sell`): sign up with a name and WhatsApp number, book a free stall, then add, edit and remove
+  products with photos (`/sell/shop/:shopId`). Photos are shrunk on the phone before saving.
+- **Free and premium spots**: basic stalls are free at launch. The spots by the entrance and along the main walkway
+  are marked premium and are not bookable yet (they become paid spots later).
+- **Lighter on phones**: phones get no shadows, a smaller crowd and a lower resolution, which drops further if the
+  frame rate falls. The 3D code loads only on the market page, so shop and seller pages open quickly.
 
-Bookings are saved only in the browser for now (localStorage), so the starter runs with no server, no accounts and no cost.
+Sellers, shops and products are saved only in the browser for now (localStorage), so Ahiwa runs with no server,
+no accounts and no cost. `supabase/schema.sql` is a draft of the shared database that replaces it.
 
 ## Stack (all free)
 
@@ -51,20 +63,36 @@ src/
   data/
     market.js               the hall size, stall spots (basic/premium), categories, sample shops
   lib/
-    store.js                the only place that reads/writes shops and bookings
+    store.js                the only place that reads/writes sellers, shops and products; search; WhatsApp links
+    useMarket.js            re-renders a page when market data changes
+    ambience.js             market sounds made with the Web Audio API
+    quality.js              picks 3D detail for the device
+    image.js                shrinks product photos before saving
   components/
     Brand.jsx               Ahiwa wordmark link
     TouchJoystick.jsx       on-screen joystick for phones
+    SearchSheet.jsx         quick search panel over the market
+    SoundButton.jsx         market sounds on/off
+    WhatsAppButton.jsx      opens a WhatsApp chat with a message written
+    SellerSignUp.jsx        seller sign-up form
+    ProductForm.jsx         add or edit a product with a photo
     market/
-      MarketScene.jsx       the 3D canvas: lights, sky, hall, stalls, player
-      Hall.jsx              floor, walls, walkway, entrance arch
-      Stall.jsx             one stall: counter, awning, goods, floating sign
+      MarketScene.jsx       the 3D canvas: lights, sky, hall, stalls, crowd, player
+      Hall.jsx              ground, walkway, fence, mural, gate, bunting, trees
+      Stall.jsx             one stall: platform, counter, striped awning, signboard
+      Goods.jsx             goods on the counter, by category
+      Crowd.jsx             shoppers and traders (instanced, so it stays light)
+      textures.js           awnings, signs, earth and paving drawn on a canvas (no image downloads)
       Player.jsx            first-person walking and looking, kept inside the hall
   pages/
     MarketPage.jsx          the 3D market plus the overlay (top bar, nearby-shop card, joystick)
     ShopPage.jsx            one seller's shop
     BookStallPage.jsx       seller stall booking
+    SellPage.jsx            seller sign-up and their shops
+    ManageShopPage.jsx      edit shop details and products
     NotFoundPage.jsx
+supabase/
+  schema.sql                draft tables and access rules for a shared database (not applied)
 ```
 
 ### How the pieces fit
@@ -77,14 +105,12 @@ src/
 
 ## Next steps
 
-1. **Shared backend** so bookings and shops are real for everyone: accounts for sellers, a shops table, a stalls table and product photos (a free Supabase project fits well).
-2. **Seller dashboard** to add and edit products with photos.
-3. **Hosting** on a free plan (for example Vercel) so the market has a link people can open.
-4. **Better 3D**: low-poly stall models, product images on the counters, a minimap, and lighter assets for slow connections.
-5. **Paid premium spots** by the entrance and main walkway, and later a small cut per sale.
-6. **More halls** once the first hall is busy.
-
-Ideas to consider: a quick search beside walking, for shoppers who know what they want.
+1. **Shared backend** so sellers, shops and products are real for everyone, on any phone: a free Supabase project
+   with the tables in `supabase/schema.sql`, phone or email sign-in, and photo storage.
+2. **Hosting** on a free plan (for example Vercel) so the market has a link people can open.
+3. **Better 3D**: product photos on the counters, a minimap, and more market details.
+4. **Paid premium spots** by the entrance and main walkway, and later a small cut per sale.
+5. **More halls** once the first hall is busy.
 
 ---
 

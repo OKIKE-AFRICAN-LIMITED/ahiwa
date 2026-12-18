@@ -36,6 +36,9 @@ export const CATEGORIES = [
   'Services',
 ]
 
+// Awning colours a seller can pick for their stall.
+export const SHOP_COLORS = ['#c2410c', '#15803d', '#7c3aed', '#0369a1', '#be185d', '#a16207', '#0f766e', '#1e3a8a']
+
 // Placeholder shops so the hall isn't empty on day one.
 export const SEED_SHOPS = [
   {
@@ -48,9 +51,9 @@ export const SEED_SHOPS = [
     tagline: 'Ankara, George and lace, cut to order.',
     currency: 'NGN',
     products: [
-      { id: 'p1', name: 'Ankara print (6 yards)', price: 18000 },
-      { id: 'p2', name: 'George wrapper', price: 65000 },
-      { id: 'p3', name: 'Lace bundle', price: 42000 },
+      { id: 'p1', name: 'Ankara print (6 yards)', price: 18000, description: 'Bright wax print cotton, enough for a gown or shirt and trousers.' },
+      { id: 'p2', name: 'George wrapper', price: 65000, description: 'Heavy silk George for weddings and big days.' },
+      { id: 'p3', name: 'Lace bundle', price: 42000, description: 'Swiss-style voile lace, 5 yards.' },
     ],
   },
   {
@@ -63,9 +66,9 @@ export const SEED_SHOPS = [
     tagline: 'Afang, edikang ikong and fresh palm wine.',
     currency: 'NGN',
     products: [
-      { id: 'p1', name: 'Afang soup (2 litres)', price: 9500 },
-      { id: 'p2', name: 'Edikang ikong (2 litres)', price: 11000 },
-      { id: 'p3', name: 'Palm wine (1 litre)', price: 2500 },
+      { id: 'p1', name: 'Afang soup (2 litres)', price: 9500, description: 'Cooked fresh with periwinkle and assorted meat.' },
+      { id: 'p2', name: 'Edikang ikong (2 litres)', price: 11000, description: 'Ugu and waterleaf soup, rich and thick.' },
+      { id: 'p3', name: 'Palm wine (1 litre)', price: 2500, description: 'Fresh tapped this morning.' },
     ],
   },
   {
@@ -78,8 +81,8 @@ export const SEED_SHOPS = [
     tagline: 'Paintings and carvings inspired by uli and nsibidi.',
     currency: 'NGN',
     products: [
-      { id: 'p1', name: 'Uli canvas print', price: 25000 },
-      { id: 'p2', name: 'Carved wooden mask', price: 38000 },
+      { id: 'p1', name: 'Uli canvas print', price: 25000, description: 'Uli line art printed on canvas, 60 by 40 cm.' },
+      { id: 'p2', name: 'Carved wooden mask', price: 38000, description: 'Hand carved from hardwood.' },
     ],
   },
   {
@@ -92,9 +95,9 @@ export const SEED_SHOPS = [
     tagline: 'Phones, chargers and accessories.',
     currency: 'NGN',
     products: [
-      { id: 'p1', name: 'Fast charger 30W', price: 8500 },
-      { id: 'p2', name: 'Wireless earbuds', price: 22000 },
-      { id: 'p3', name: 'Power bank 20,000 mAh', price: 19500 },
+      { id: 'p1', name: 'Fast charger 30W', price: 8500, description: 'USB-C fast charger for phones.' },
+      { id: 'p2', name: 'Wireless earbuds', price: 22000, description: 'Bluetooth earbuds with charging case.' },
+      { id: 'p3', name: 'Power bank 20,000 mAh', price: 19500, description: 'Charges a phone about four times. Good for NEPA days.' },
     ],
   },
   {
@@ -107,8 +110,8 @@ export const SEED_SHOPS = [
     tagline: 'Raw shea butter and black soap, handmade.',
     currency: 'NGN',
     products: [
-      { id: 'p1', name: 'Raw shea butter (500g)', price: 4500 },
-      { id: 'p2', name: 'African black soap', price: 2000 },
+      { id: 'p1', name: 'Raw shea butter (500g)', price: 4500, description: 'Unrefined shea butter for skin and hair.' },
+      { id: 'p2', name: 'African black soap', price: 2000, description: 'Handmade ose dudu.' },
     ],
   },
 ]
