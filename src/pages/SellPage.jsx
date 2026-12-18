@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import Brand from '../components/Brand.jsx'
+import SellerSignUp from '../components/SellerSignUp.jsx'
+import { formatPhone, getMyShops, getSeller, getSlots, updateSeller } from '../lib/store.js'
+import { useMarket } from '../lib/useMarket.js'
+
+// The seller's home: sign up, then see your shops, book a stall and manage products.
+export default function SellPage() {
+  useMarket()
+  const seller = getSeller()
+  const shops = getMyShops()
+  const freeStalls = getSlots().filter((s) => !s.shop && s.tier === 'basic').length
+  const [editing, setEditing] = useState(false)
+
+  return (
+    <main className="page">
+      <Brand />
+      <h1>Sell on Ahiwa</h1>
+      {!seller ? (
+        <>
+          <p className="muted">
+            Get a stall in the market, add your products with photos and prices, and buyers order from you on
+            WhatsApp. Basic stalls are free while Ahiwa launches.
+          </p>
+          <SellerSignUp />
+        </>
+      ) : (
+        <>
+          <section className="card">
+            <div className="card__row">
+              <div>
+                <strong>{seller.name}</strong>
+                <p className="muted small">WhatsApp {formatPhone(seller.phone)}</p>
+              </div>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(!editing)}>
+                {editing ? 'Close' : 'Edit details'}
+              </button>
+            </div>
+            {editing && <SellerDetails seller={seller} onSaved={() => setEditing(false)} />}
+          </section>
+
+          <h2>Your shops</h2>
+          {shops.length === 0 ? (
+            <p className="muted">You don’t have a stall yet.</p>
+          ) : (
+            <ul className="my-shops">
+              {shops.map((shop) => (
+                <li key={shop.id} className="my-shop" style={{ '--shop': shop.color }}>
+                  <div>
+                    <strong>{shop.name}</strong>
+                    <small>
+                      Stall {shop.slotId} · {shop.products.length} product{shop.products.length === 1 ? '' : 's'}
+                    </small>
+                  </div>
+                  <div className="row">
+                    <Link to={`/sell/shop/${shop.id}`} className="btn btn--small">Manage</Link>
+                    <Link to={`/?stall=${shop.slotId}`} className="btn btn--ghost btn--small">See it</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {freeStalls > 0 ? (
+            <Link to="/book" className="btn">Book {shops.length ? 'another' : 'a'} free stall</Link>
+          ) : (
+            <p className="muted">All free stalls are taken right now.</p>
+          )}
+        </>
+      )}
+      <Link to="/" className="btn btn--ghost">Back to the market</Link>
+    </main>
+  )
+}
+
+function SellerDetails({ seller, onSaved }) {
+  const [form, setForm] = useState({ name: seller.name, phone: formatPhone(seller.phone), email: seller.email })
+  const [error, setError] = useState('')
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const submit = (e) => {
+    e.preventDefault()
+    try {
+      updateSeller(form)
+      onSaved()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <label>
+        Your name
+        <input required maxLength={40} value={form.name} onChange={set('name')} />
+      </label>
+      <label>
+        WhatsApp number
+        <input required type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} />
+      </label>
+      <label>
+        Email <span className="muted">(optional)</span>
+        <input type="email" maxLength={80} value={form.email} onChange={set('email')} />
+      </label>
+      {error && <p className="error">{error}</p>}
+      <button className="btn" type="submit">Save</button>
+    </form>
+  )
+}

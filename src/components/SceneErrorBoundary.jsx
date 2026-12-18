@@ -19,8 +19,10 @@ export default class SceneErrorBoundary extends Component {
           Your browser may have 3D graphics turned off. You can still book a stall or visit a shop.
         </p>
         <div className="row">
-          <Link to="/book" className="btn">Book a stall</Link>
-          <Link to="/shop/adaeze-fabrics" className="btn btn--ghost">Visit a shop</Link>
+          {this.props.onBrowse && (
+            <button type="button" className="btn" onClick={this.props.onBrowse}>Browse all shops</button>
+          )}
+          <Link to="/sell" className="btn btn--ghost">Sell here</Link>
         </div>
         <p className="small muted">Details: {String(this.state.error?.message || this.state.error)}</p>
       </div>

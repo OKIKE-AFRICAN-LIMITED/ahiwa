@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL } from '../../data/market.js'
+import { HALL, SLOTS } from '../../data/market.js'
 
 const SPEED = 4.5 // metres per second
 const EYE = 1.65
@@ -11,7 +11,9 @@ const LOOK_SPEED = 0.005
 // joystick on a phone, and drag anywhere on the scene to turn.
 export default function Player({ inputRef, teleport, onMove }) {
   const { camera, gl } = useThree()
-  const pos = useRef(new THREE.Vector3(0, EYE, HALL.entranceZ))
+  const pos = useRef(new THREE.Vector3(0, EYE, HALL.entranceZ - 1))
+  const dir = useRef(new THREE.Vector3())
+  const right = useRef(new THREE.Vector3())
   const yaw = useRef(0)
   const pitch = useRef(-0.05)
   const keys = useRef(new Set())
@@ -19,7 +21,10 @@ export default function Player({ inputRef, teleport, onMove }) {
 
   // keyboard
   useEffect(() => {
-    const down = (e) => keys.current.add(e.key.toLowerCase())
+    const down = (e) => {
+      if (e.target?.closest?.('input, textarea, select')) return // typing in a search box, not walking
+      keys.current.add(e.key.toLowerCase())
+    }
     const up = (e) => keys.current.delete(e.key.toLowerCase())
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -76,16 +81,32 @@ export default function Player({ inputRef, teleport, onMove }) {
     if (k.has('arrowleft')) yaw.current += 2 * delta
     if (k.has('arrowright')) yaw.current -= 2 * delta
 
-    const dir = new THREE.Vector3(-Math.sin(yaw.current), 0, -Math.cos(yaw.current))
-    const right = new THREE.Vector3(Math.cos(yaw.current), 0, -Math.sin(yaw.current))
-    const step = dir.multiplyScalar(forward).add(right.multiplyScalar(strafe))
+    // reuse the same vectors every frame so phones don't pause to clean up memory
+    const step = dir.current.set(-Math.sin(yaw.current), 0, -Math.cos(yaw.current)).multiplyScalar(forward)
+    step.add(right.current.set(Math.cos(yaw.current), 0, -Math.sin(yaw.current)).multiplyScalar(strafe))
     if (step.lengthSq() > 1) step.normalize()
     pos.current.addScaledVector(step, SPEED * Math.min(delta, 0.1))
 
     // stay inside the hall
     const hx = HALL.width / 2 - 0.8
     pos.current.x = THREE.MathUtils.clamp(pos.current.x, -hx, hx)
-    pos.current.z = THREE.MathUtils.clamp(pos.current.z, -HALL.length / 2 + 0.8, HALL.entranceZ)
+    pos.current.z = THREE.MathUtils.clamp(pos.current.z, -HALL.length / 2 + 0.8, HALL.entranceZ - 0.6)
+
+    // stalls are solid: push the shopper out the shortest way
+    for (const slot of SLOTS) {
+      const side = Math.sign(slot.x)
+      const ax = pos.current.x * side // distance from the middle, towards this stall's side
+      const inner = Math.abs(slot.x) - 1.9 // stall front (walkway side)
+      const outer = Math.abs(slot.x) + 1.4 // stall back
+      const dz = pos.current.z - slot.z
+      if (ax <= inner || ax >= outer || Math.abs(dz) >= 2.6) continue
+      const push = [
+        [ax - inner, () => (pos.current.x = side * inner)],
+        [outer - ax, () => (pos.current.x = side * outer)],
+        [2.6 - Math.abs(dz), () => (pos.current.z = slot.z + Math.sign(dz || 1) * 2.6)],
+      ].sort((a, b) => a[0] - b[0])
+      push[0][1]()
+    }
 
     camera.position.copy(pos.current)
     camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ')
