@@ -210,3 +210,188 @@ export function wallTexture() {
     [8, 1],
   )
 }
+
+// Sawn planks with grain and knots, for stall frames, counters and walls.
+// "tone" picks a lighter (newer) or darker (older, oiled) wood.
+export function woodTexture(tone = 'mid', planks = 6) {
+  const base = { light: [176, 128, 82], mid: [139, 94, 56], dark: [96, 62, 36] }[tone] ?? [139, 94, 56]
+  return canvasTexture(`wood:${tone}:${planks}`, 256, 256, (ctx, w, h) => {
+    const ph = h / planks
+    let seed = planks * 97 + tone.length * 13
+    const rand = () => {
+      seed = (seed * 9301 + 49297) % 233280
+      return seed / 233280
+    }
+    for (let p = 0; p < planks; p++) {
+      const t = (rand() - 0.5) * 26
+      ctx.fillStyle = `rgb(${base[0] + t}, ${base[1] + t * 0.8}, ${base[2] + t * 0.6})`
+      ctx.fillRect(0, p * ph, w, ph)
+      // grain lines running along the plank
+      for (let g = 0; g < 14; g++) {
+        const y = p * ph + rand() * ph
+        ctx.strokeStyle = `rgba(50,28,12,${0.08 + rand() * 0.14})`
+        ctx.lineWidth = 0.6 + rand() * 1.2
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x / 40 + g) * 1.6)
+        ctx.stroke()
+      }
+      // a knot now and then
+      if (rand() > 0.55) {
+        const kx = rand() * w
+        const ky = p * ph + ph / 2
+        ctx.fillStyle = 'rgba(55,30,14,0.45)'
+        ctx.beginPath()
+        ctx.ellipse(kx, ky, 6 + rand() * 5, 3 + rand() * 2, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      // dark gap between planks
+      ctx.fillStyle = 'rgba(30,16,6,0.55)'
+      ctx.fillRect(0, p * ph, w, 2)
+    }
+    // a few nail heads at the plank ends
+    ctx.fillStyle = 'rgba(40,40,40,0.7)'
+    for (let p = 0; p < planks; p++) {
+      for (const x of [10, w - 10]) {
+        ctx.beginPath()
+        ctx.arc(x, p * ph + ph / 2, 2, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  })
+}
+
+// Awning cloth: wide stripes in the shop's colour with a woven look.
+export function fabricTexture(color) {
+  return canvasTexture(`fabric:${color}`, 256, 256, (ctx, w, h) => {
+    const stripes = 6
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 ? '#f7ecd6' : color
+      ctx.fillRect((i * w) / stripes, 0, w / stripes, h)
+      // a thin accent line inside each coloured stripe
+      if (i % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,214,102,0.75)'
+        ctx.fillRect((i * w) / stripes + 5, 0, 3, h)
+        ctx.fillRect(((i + 1) * w) / stripes - 8, 0, 3, h)
+      }
+    }
+    // weave: faint cross threads
+    ctx.globalAlpha = 0.07
+    ctx.fillStyle = '#000'
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1)
+    for (let x = 0; x < w; x += 3) ctx.fillRect(x, 0, 1, h)
+    ctx.globalAlpha = 1
+    // sun fade toward the front edge
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, 'rgba(0,0,0,0.12)')
+    g.addColorStop(1, 'rgba(255,248,230,0.16)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+  })
+}
+
+// Hand-painted signboard on a plank: shop name, and the category below.
+export function plankSignTexture(title, subtitle, color, { premium = false, muted = false } = {}) {
+  const key = `plank-sign:${title}|${subtitle}|${color}|${premium}|${muted}`
+  return canvasTexture(key, 512, 128, (ctx, w, h) => {
+    ctx.fillStyle = muted ? '#e3dccf' : '#f6ecd5'
+    ctx.fillRect(0, 0, w, h)
+    // paint brushed on unevenly
+    for (let i = 0; i < 300; i++) {
+      ctx.fillStyle = 'rgba(120,90,50,0.05)'
+      ctx.fillRect(Math.random() * w, Math.random() * h, 8 + Math.random() * 20, 1)
+    }
+    ctx.strokeStyle = premium ? '#d4a017' : muted ? '#a8a29e' : color
+    ctx.lineWidth = 6
+    ctx.strokeRect(8, 8, w - 16, h - 16)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = muted ? '#78716c' : shade(color, -0.12)
+    fitText(ctx, title.toUpperCase(), w - 60, 56, 900)
+    ctx.fillText(title.toUpperCase(), w / 2, h * 0.42)
+    ctx.fillStyle = '#4a3b2c'
+    fitText(ctx, subtitle, w - 90, 24, 700)
+    ctx.fillText(subtitle, w / 2, h * 0.77)
+  })
+}
+
+// A product card for the shelf: the seller's photo (when there is one) with a
+// price tag underneath. Without a photo it shows the product's name instead.
+// The photo loads after the card is drawn, then the card is redrawn.
+export function productCardTexture(product, priceLabel, color, size = 256) {
+  const image = product.image || ''
+  const key = `product:${size}:${product.name}|${priceLabel}|${color}|${image.length}:${image.slice(-24)}`
+  const h = Math.round(size * 1.25)
+  let photo = null
+  const draw = (ctx, w) => {
+    ctx.fillStyle = '#fffaf0'
+    ctx.fillRect(0, 0, w, h)
+    const pad = Math.round(w * 0.06)
+    const boxH = w - pad * 2
+    if (photo) {
+      // cover-fit the photo into the square
+      const s = Math.max(boxH / photo.width, boxH / photo.height)
+      const pw = photo.width * s
+      const phh = photo.height * s
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(pad, pad, boxH, boxH)
+      ctx.clip()
+      ctx.drawImage(photo, pad + (boxH - pw) / 2, pad + (boxH - phh) / 2, pw, phh)
+      ctx.restore()
+    } else {
+      ctx.fillStyle = color
+      ctx.fillRect(pad, pad, boxH, boxH)
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'
+      for (let i = -boxH; i < boxH; i += 18) {
+        ctx.beginPath()
+        ctx.moveTo(pad + i, pad)
+        ctx.lineTo(pad + i + boxH, pad + boxH)
+        ctx.lineTo(pad + i + boxH + 8, pad + boxH)
+        ctx.lineTo(pad + i + 8, pad)
+        ctx.fill()
+      }
+      // the product's name, wrapped onto up to three lines
+      ctx.fillStyle = '#fffaf0'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const words = product.name.split(/\s+/)
+      const lines = []
+      ctx.font = `800 ${Math.round(w * 0.11)}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
+      let line = ''
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word
+        if (ctx.measureText(test).width > boxH - 20 && line) {
+          lines.push(line)
+          line = word
+        } else line = test
+      }
+      if (line) lines.push(line)
+      const shown = lines.slice(0, 3)
+      if (lines.length > 3) shown[2] = `${shown[2].replace(/\s+\S*$/, '')}…`
+      const lh = w * 0.13
+      shown.forEach((l, i) => ctx.fillText(l, w / 2, pad + boxH / 2 + (i - (shown.length - 1) / 2) * lh))
+    }
+    // price tag
+    ctx.fillStyle = shade(color, -0.15)
+    ctx.fillRect(0, w - pad + 4, w, h - w + pad - 4)
+    ctx.fillStyle = '#fffaf0'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    fitText(ctx, priceLabel, w - 24, Math.round(w * 0.15), 900)
+    ctx.fillText(priceLabel, w / 2, w + (h - w) / 2)
+  }
+  const tex = canvasTexture(key, size, h, (ctx, w) => draw(ctx, w))
+  if (image && !tex.userData.photoRequested) {
+    tex.userData.photoRequested = true
+    const img = new Image()
+    img.onload = () => {
+      photo = img
+      const ctx = tex.image.getContext('2d')
+      draw(ctx, tex.image.width)
+      tex.needsUpdate = true
+    }
+    img.src = image
+  }
+  return tex
+}

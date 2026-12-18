@@ -46,7 +46,7 @@ export default function MarketScene({ slots, quality = 'high', inputRef, telepor
 
       <Hall decor={q.decor} />
       {slots.map((slot) => (
-        <Stall key={slot.id} slot={slot} highlighted={slot.id === nearestId} onSelect={onSelect} />
+        <Stall key={slot.id} slot={slot} highlighted={slot.id === nearestId} onSelect={onSelect} detail={q.decor} />
       ))}
       <Crowd slots={slots} count={q.crowd} />
       <Player inputRef={inputRef} teleport={teleport} onMove={onMove} />

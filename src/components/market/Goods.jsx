@@ -2,7 +2,7 @@
 // chosen by the shop's category, so each stall reads at a glance.
 const FABRIC = ['#c2410c', '#15803d', '#7c3aed', '#f4c542', '#0369a1', '#be185d']
 
-function Fashion({ color }) {
+function Fashion({ color, wall }) {
   return (
     <group>
       {FABRIC.slice(0, 5).map((c, i) => (
@@ -12,7 +12,7 @@ function Fashion({ color }) {
         </mesh>
       ))}
       {/* clothes hanging on the back wall */}
-      {[-1.2, 0, 1.2].map((x, i) => (
+      {wall && [-1.2, 0, 1.2].map((x, i) => (
         <mesh key={x} position={[x, 2.1, -0.88]}>
           <boxGeometry args={[0.8, 1.1, 0.05]} />
           <meshStandardMaterial color={FABRIC[(i + 3) % FABRIC.length]} />
@@ -48,10 +48,10 @@ function Food({ color }) {
   )
 }
 
-function Art({ color }) {
+function Art({ color, wall }) {
   return (
     <group>
-      {[-1.2, 0, 1.2].map((x, i) => (
+      {wall && [-1.2, 0, 1.2].map((x, i) => (
         <group key={x} position={[x, 2.1, -0.85]}>
           <mesh>
             <boxGeometry args={[0.95, 0.75, 0.06]} />
@@ -73,7 +73,7 @@ function Art({ color }) {
   )
 }
 
-function Electronics({ color }) {
+function Electronics({ color, wall }) {
   return (
     <group>
       {[-1.3, -0.65, 0, 0.65, 1.3].map((x, i) => (
@@ -83,11 +83,13 @@ function Electronics({ color }) {
         </mesh>
       ))}
       {/* phone display board */}
-      <mesh position={[0, 2.1, -0.86]}>
-        <boxGeometry args={[2.6, 1, 0.06]} />
-        <meshStandardMaterial color="#111827" />
-      </mesh>
-      {[-0.9, -0.3, 0.3, 0.9].map((x) => (
+      {wall && (
+        <mesh position={[0, 2.1, -0.86]}>
+          <boxGeometry args={[2.6, 1, 0.06]} />
+          <meshStandardMaterial color="#111827" />
+        </mesh>
+      )}
+      {wall && [-0.9, -0.3, 0.3, 0.9].map((x) => (
         <mesh key={x} position={[x, 2.1, -0.82]}>
           <planeGeometry args={[0.3, 0.6]} />
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.5} />
@@ -176,7 +178,9 @@ const BY_CATEGORY = {
   Home,
 }
 
-export default function Goods({ category, color }) {
+// wall: also hang goods on the back wall. Off when the shop's own products
+// are shown there instead.
+export default function Goods({ category, color, wall = true }) {
   const Kind = BY_CATEGORY[category] ?? Crates
-  return <Kind color={color} />
+  return <Kind color={color} wall={wall} />
 }

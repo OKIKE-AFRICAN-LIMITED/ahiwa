@@ -12,6 +12,10 @@ This repository is the **starter structure**: a working skeleton to build on, no
 - **An open-air Nigerian market in 3D**: red earth, a paved walkway, striped stall awnings, painted signboards,
   bunting and bulbs overhead, a green-and-white gate, shade trees and shoppers walking about.
   Each stall shows goods that match its category (fabric bolts, soup bowls, carvings, phones and so on).
+- **Real wooden stalls**: plank walls and counters with grain and knots, four posts and beams, a striped cloth
+  awning that sags between the posts, a painted signboard with the shop's name, and a bare bulb.
+  The shop's own products hang on the back wall in small frames: the seller's photo (or the product's name)
+  with its price underneath.
 - **Market sounds** made in the browser (crowd murmur, distant voices, a talking drum), off until you tap the
   speaker button, with a mute.
 - **Walking controls**: W A S D or arrow keys on a computer, an on-screen joystick on a phone, drag to look around.
@@ -39,6 +43,9 @@ no accounts and no cost. `supabase/migrations/20261218153000_init.sql` sets up t
 | 3D | [three.js](https://threejs.org) with [React Three Fiber](https://r3f.docs.pmnd.rs) and [drei](https://drei.docs.pmnd.rs) |
 | Pages | [React Router](https://reactrouter.com) |
 | Data (for now) | Browser localStorage, behind one small module (`src/lib/store.js`) |
+
+No outside 3D models, images or sounds are used, so there is nothing to credit or license: every shape is built
+in code and every texture (wood, cloth, signs, ground) is drawn on a canvas in the browser.
 
 ## Run it
 
@@ -79,10 +86,10 @@ src/
     market/
       MarketScene.jsx       the 3D canvas: lights, sky, hall, stalls, crowd, player
       Hall.jsx              ground, walkway, fence, mural, gate, bunting, trees
-      Stall.jsx             one stall: platform, counter, striped awning, signboard
+      Stall.jsx             one stall: wooden frame, plank walls, cloth awning, signboard, framed products
       Goods.jsx             goods on the counter, by category
       Crowd.jsx             shoppers and traders (instanced, so it stays light)
-      textures.js           awnings, signs, earth and paving drawn on a canvas (no image downloads)
+      textures.js           wood, cloth, signs, product cards, earth and paving drawn on a canvas
       Player.jsx            first-person walking and looking, kept inside the hall
   pages/
     MarketPage.jsx          the 3D market plus the overlay (top bar, nearby-shop card, joystick)
