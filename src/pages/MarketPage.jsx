@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import MarketScene from '../components/market/MarketScene.jsx'
 import TouchJoystick from '../components/TouchJoystick.jsx'
 import Brand from '../components/Brand.jsx'
+import SceneErrorBoundary from '../components/SceneErrorBoundary.jsx'
 import { HALL } from '../data/market.js'
 import { getSlots } from '../lib/store.js'
 
@@ -48,14 +49,16 @@ export default function MarketPage() {
 
   return (
     <div className="market">
-      <MarketScene
-        slots={slots}
-        inputRef={inputRef}
-        teleport={teleport}
-        nearestId={nearest?.id}
-        onMove={handleMove}
-        onSelect={openSlot}
-      />
+      <SceneErrorBoundary>
+        <MarketScene
+          slots={slots}
+          inputRef={inputRef}
+          teleport={teleport}
+          nearestId={nearest?.id}
+          onMove={handleMove}
+          onSelect={openSlot}
+        />
+      </SceneErrorBoundary>
 
       <header className="market__bar">
         <Brand />

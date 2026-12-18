@@ -1,0 +1,29 @@
+import { Component } from 'react'
+import { Link } from 'react-router-dom'
+
+// If the 3D hall can't start (for example the phone or browser has no
+// WebGL), show a plain message instead of a blank page.
+export default class SceneErrorBoundary extends Component {
+  state = { error: null }
+
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="scene-error">
+        <h2>The 3D market couldn't open on this device</h2>
+        <p className="muted">
+          Your browser may have 3D graphics turned off. You can still book a stall or visit a shop.
+        </p>
+        <div className="row">
+          <Link to="/book" className="btn">Book a stall</Link>
+          <Link to="/shop/adaeze-fabrics" className="btn btn--ghost">Visit a shop</Link>
+        </div>
+        <p className="small muted">Details: {String(this.state.error?.message || this.state.error)}</p>
+      </div>
+    )
+  }
+}
