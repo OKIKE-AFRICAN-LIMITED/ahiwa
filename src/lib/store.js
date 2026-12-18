@@ -3,10 +3,10 @@
 // Everything is saved in the browser (localStorage) for now, so Ahiwa runs
 // with no server, no accounts and no cost. Every page and the 3D scene talk
 // to the market only through the functions in this file, so moving to a real
-// backend later (for example a free Supabase project, see supabase/schema.sql)
+// backend later (for example a free Supabase project, see supabase/migrations/20261218153000_init.sql)
 // means rewriting this file, not the pages.
 //
-// Shapes (they match the tables in supabase/schema.sql):
+// Shapes (they match the tables in supabase/migrations/20261218153000_init.sql):
 //   seller  { id, name, phone, email, createdAt }
 //   shop    { id, sellerId, slotId, name, owner, category, color, tagline,
 //             whatsapp, currency, products: [product], createdAt }

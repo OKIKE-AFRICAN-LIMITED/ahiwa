@@ -28,7 +28,7 @@ This repository is the **starter structure**: a working skeleton to build on, no
   frame rate falls. The 3D code loads only on the market page, so shop and seller pages open quickly.
 
 Sellers, shops and products are saved only in the browser for now (localStorage), so Ahiwa runs with no server,
-no accounts and no cost. `supabase/schema.sql` is a draft of the shared database that replaces it.
+no accounts and no cost. `supabase/migrations/20261218153000_init.sql` sets up the shared database that replaces it (see `supabase/README.md`).
 
 ## Stack (all free)
 
@@ -92,7 +92,8 @@ src/
     ManageShopPage.jsx      edit shop details and products
     NotFoundPage.jsx
 supabase/
-  schema.sql                draft tables and access rules for a shared database (not applied)
+  README.md                 how to set up the Supabase project and which keys go where
+  migrations/               the full database setup, ready to paste into the SQL editor
 ```
 
 ### How the pieces fit
@@ -106,7 +107,7 @@ supabase/
 ## Next steps
 
 1. **Shared backend** so sellers, shops and products are real for everyone, on any phone: a free Supabase project
-   with the tables in `supabase/schema.sql`, phone or email sign-in, and photo storage.
+   with the tables in `supabase/migrations/20261218153000_init.sql`, phone or email sign-in, and photo storage.
 2. **Hosting** on a free plan (for example Vercel) so the market has a link people can open.
 3. **Better 3D**: product photos on the counters, a minimap, and more market details.
 4. **Paid premium spots** by the entrance and main walkway, and later a small cut per sale.
