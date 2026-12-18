@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { formatPhone, normalizePhone, signUpSeller } from '../lib/store.js'
 
 // Seller sign-up. For now the account lives on this phone or computer only;
-// with a shared database it becomes a real login (see supabase/schema.sql).
+// with a shared database it becomes a real login (see supabase/migrations/20261218153000_init.sql).
 export default function SellerSignUp({ onDone }) {
   const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [error, setError] = useState('')
