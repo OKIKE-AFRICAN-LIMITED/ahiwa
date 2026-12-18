@@ -1,0 +1,114 @@
+// Layout of the market and the placeholder shops that fill it.
+// Everything here is sample data. When a backend is added, the shops
+// come from the database instead (see src/lib/store.js).
+
+export const HALL = {
+  id: 'main-hall',
+  name: 'Main Hall',
+  width: 24, // metres, along x
+  length: 44, // metres, along z
+  entranceZ: 22, // shoppers start here, facing into the hall
+}
+
+// Stall slots: fixed spots in the hall that sellers can book.
+// "premium" slots sit by the entrance and along the main walkway.
+const ROWS = [-14, -6, 2, 10] // z positions, far end to entrance
+export const SLOTS = ROWS.flatMap((z, row) =>
+  ['left', 'right'].map((side) => ({
+    id: `A${row + 1}-${side === 'left' ? 'L' : 'R'}`,
+    hallId: HALL.id,
+    side,
+    x: side === 'left' ? -7 : 7,
+    z,
+    rotationY: side === 'left' ? Math.PI / 2 : -Math.PI / 2, // face the walkway
+    tier: row >= 2 ? 'premium' : 'basic', // the two rows nearest the entrance
+  })),
+)
+
+export const CATEGORIES = [
+  'Fashion',
+  'Food & Drinks',
+  'Art & Craft',
+  'Electronics',
+  'Beauty',
+  'Books',
+  'Home',
+  'Services',
+]
+
+// Placeholder shops so the hall isn't empty on day one.
+export const SEED_SHOPS = [
+  {
+    id: 'adaeze-fabrics',
+    slotId: 'A3-L',
+    name: "Adaeze's Fabrics",
+    owner: 'Adaeze',
+    category: 'Fashion',
+    color: '#c2410c',
+    tagline: 'Ankara, George and lace, cut to order.',
+    currency: 'NGN',
+    products: [
+      { id: 'p1', name: 'Ankara print (6 yards)', price: 18000 },
+      { id: 'p2', name: 'George wrapper', price: 65000 },
+      { id: 'p3', name: 'Lace bundle', price: 42000 },
+    ],
+  },
+  {
+    id: 'mama-ekaette-kitchen',
+    slotId: 'A3-R',
+    name: 'Mama Ekaette Kitchen',
+    owner: 'Ekaette',
+    category: 'Food & Drinks',
+    color: '#15803d',
+    tagline: 'Afang, edikang ikong and fresh palm wine.',
+    currency: 'NGN',
+    products: [
+      { id: 'p1', name: 'Afang soup (2 litres)', price: 9500 },
+      { id: 'p2', name: 'Edikang ikong (2 litres)', price: 11000 },
+      { id: 'p3', name: 'Palm wine (1 litre)', price: 2500 },
+    ],
+  },
+  {
+    id: 'uli-art-house',
+    slotId: 'A2-L',
+    name: 'Uli Art House',
+    owner: 'Chidi',
+    category: 'Art & Craft',
+    color: '#7c3aed',
+    tagline: 'Paintings and carvings inspired by uli and nsibidi.',
+    currency: 'NGN',
+    products: [
+      { id: 'p1', name: 'Uli canvas print', price: 25000 },
+      { id: 'p2', name: 'Carved wooden mask', price: 38000 },
+    ],
+  },
+  {
+    id: 'gadget-corner',
+    slotId: 'A4-R',
+    name: 'Gadget Corner',
+    owner: 'Tunde',
+    category: 'Electronics',
+    color: '#0369a1',
+    tagline: 'Phones, chargers and accessories.',
+    currency: 'NGN',
+    products: [
+      { id: 'p1', name: 'Fast charger 30W', price: 8500 },
+      { id: 'p2', name: 'Wireless earbuds', price: 22000 },
+      { id: 'p3', name: 'Power bank 20,000 mAh', price: 19500 },
+    ],
+  },
+  {
+    id: 'shea-glow',
+    slotId: 'A1-R',
+    name: 'Shea Glow',
+    owner: 'Amina',
+    category: 'Beauty',
+    color: '#be185d',
+    tagline: 'Raw shea butter and black soap, handmade.',
+    currency: 'NGN',
+    products: [
+      { id: 'p1', name: 'Raw shea butter (500g)', price: 4500 },
+      { id: 'p2', name: 'African black soap', price: 2000 },
+    ],
+  },
+]
