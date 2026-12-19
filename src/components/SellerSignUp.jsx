@@ -1,19 +1,24 @@
 import { useState } from 'react'
+import PasswordField from './PasswordField.jsx'
 import {
   becomeSeller,
   formatPhone,
   getAuth,
   normalizePhone,
-  sendSignInEmail,
+  resendConfirmEmail,
+  sendPasswordReset,
+  signInWithPassword,
   signUpSeller,
-  verifySignInCode,
+  signUpWithPassword,
 } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 // Seller sign-up and sign-in.
-// With the market database, sellers sign in with their email: Ahiwa emails a
-// link (and, if the email shows one, a 6-digit code). Their shop then works on
-// any phone. Without the database, the account is saved on this device only.
+// With the market database, sellers sign up with their email and a password,
+// confirm the email once, then sign in with the password on any phone. Ahiwa
+// stays signed in on that phone until they sign out. "Forgot password" emails
+// a link to set a new one. Without the database, the account is saved on this
+// device only.
 export default function SellerSignUp({ onDone }) {
   useMarket()
   const auth = getAuth()
@@ -49,21 +54,22 @@ function PhoneField({ value, onChange }) {
 }
 
 function EmailSignIn() {
-  const [mode, setMode] = useState('signup') // 'signup' | 'signin'
-  const [form, setForm] = useState({ name: '', phone: '', email: '' })
-  const [sentTo, setSentTo] = useState('')
-  const [code, setCode] = useState('')
+  const [mode, setMode] = useState('signup') // 'signup' | 'signin' | 'forgot'
+  const [form, setForm] = useState({ name: '', phone: '', email: '', password: '' })
+  const [sent, setSent] = useState(null) // { kind: 'confirm' | 'reset', email }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const go = (next) => {
+    setMode(next)
+    setError('')
+  }
 
-  const send = async (e) => {
-    e?.preventDefault()
+  const run = async (fn) => {
     setError('')
     setBusy(true)
     try {
-      await sendSignInEmail({ ...form, newSeller: mode === 'signup' })
-      setSentTo(form.email.trim().toLowerCase())
+      await fn()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -71,49 +77,75 @@ function EmailSignIn() {
     }
   }
 
-  const verify = async (e) => {
+  const submit = (e) => {
     e.preventDefault()
-    setError('')
-    setBusy(true)
-    try {
-      await verifySignInCode(sentTo, code)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
+    run(async () => {
+      if (mode === 'signup') {
+        const { confirmEmail } = await signUpWithPassword(form)
+        if (confirmEmail) setSent({ kind: 'confirm', email: form.email.trim().toLowerCase() })
+      } else if (mode === 'signin') {
+        await signInWithPassword(form.email, form.password)
+      } else {
+        await sendPasswordReset(form.email)
+        setSent({ kind: 'reset', email: form.email.trim().toLowerCase() })
+      }
+    })
   }
 
-  if (sentTo) {
+  if (sent) {
+    const resend = () =>
+      run(() => (sent.kind === 'confirm' ? resendConfirmEmail(sent.email) : sendPasswordReset(sent.email)))
     return (
-      <form className="form card" onSubmit={verify}>
+      <div className="form card">
         <h2>Check your email</h2>
-        <p>
-          We sent a sign-in email to <strong>{sentTo}</strong>. Open it on this phone and tap the link. If the email
-          shows a 6-digit code, you can type it here instead.
-        </p>
-        <label>
-          Code from the email
-          <input inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} />
-        </label>
+        {sent.kind === 'confirm' ? (
+          <p>
+            We sent a link to <strong>{sent.email}</strong> to confirm it’s yours. Tap it once and your seller account
+            is ready. After that, you sign in with your email and password.
+          </p>
+        ) : (
+          <p>
+            If <strong>{sent.email}</strong> has an Ahiwa account, we sent it a link to set a new password. Tap it on
+            this phone.
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
-        <button className="btn" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Sign in with the code'}</button>
         <div className="row">
-          <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={send}>
-            Send the email again
+          <button type="button" className="btn btn--ghost btn--small" disabled={busy} onClick={resend}>
+            {busy ? 'Sending…' : 'Send the email again'}
           </button>
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => setSentTo('')}>
-            Use another email
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => {
+              setSent(null)
+              go('signin')
+            }}
+          >
+            Back to sign in
           </button>
         </div>
         <p className="muted small">It can take a minute to arrive. Check your spam folder too.</p>
-      </form>
+      </div>
     )
   }
 
+  const title = { signup: 'Sign up as a seller', signin: 'Sign in to your shop', forgot: 'Forgot your password?' }[mode]
+  const action = {
+    signup: busy ? 'Creating…' : 'Create my seller account',
+    signin: busy ? 'Signing in…' : 'Sign in',
+    forgot: busy ? 'Sending…' : 'Email me a link to set a password',
+  }[mode]
+
   return (
-    <form className="form card" onSubmit={send}>
-      <h2>{mode === 'signup' ? 'Sign up as a seller' : 'Sign in to your shop'}</h2>
+    <form className="form card" onSubmit={submit}>
+      <h2>{title}</h2>
+      {mode === 'forgot' && (
+        <p className="muted small">
+          Type your email and we’ll send a link to set a new password. This also works if you’ve only ever signed in
+          with email links.
+        </p>
+      )}
       {mode === 'signup' && (
         <>
           <label>
@@ -126,22 +158,34 @@ function EmailSignIn() {
       <label>
         Email
         <input required type="email" autoComplete="email" maxLength={80} value={form.email} onChange={set('email')} />
-        <small className="muted">We email you a sign-in link. No password to remember.</small>
       </label>
+      {mode !== 'forgot' && (
+        <PasswordField
+          isNew={mode === 'signup'}
+          value={form.password}
+          onChange={set('password')}
+          hint={mode === 'signup' ? 'At least 8 characters.' : undefined}
+        />
+      )}
       {error && <p className="error">{error}</p>}
-      <button className="btn" type="submit" disabled={busy}>
-        {busy ? 'Sending…' : mode === 'signup' ? 'Create my seller account' : 'Email me a sign-in link'}
-      </button>
+      <button className="btn" type="submit" disabled={busy}>{action}</button>
+      {mode === 'signin' && (
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => go('forgot')}>
+          Forgot password?
+        </button>
+      )}
       <button
         type="button"
         className="btn btn--ghost btn--small"
-        onClick={() => {
-          setMode(mode === 'signup' ? 'signin' : 'signup')
-          setError('')
-        }}
+        onClick={() => go(mode === 'signup' ? 'signin' : 'signup')}
       >
         {mode === 'signup' ? 'I already have a seller account' : 'I’m new, sign me up'}
       </button>
+      {mode === 'forgot' && (
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => go('signin')}>
+          Back to sign in
+        </button>
+      )}
     </form>
   )
 }

@@ -23,7 +23,7 @@ let supabase = null // set once the database library has loaded
 const SELLER_KEY = 'ahiwa.seller.v1'
 const SHOPS_KEY = 'ahiwa.shops.v2'
 const LEGACY_KEY = 'ahiwa.bookings.v1' // the first starter saved bookings here
-const PENDING_KEY = 'ahiwa.pendingSeller.v1' // name and number typed before the sign-in email
+const PENDING_KEY = 'ahiwa.pendingSeller.v1' // name and number typed on the sign-up form
 
 // ---------- change notifications (used by useMarket in useMarket.js) ----------
 
@@ -110,6 +110,8 @@ const db = {
   session: null,
   profile: null,
   error: '',
+  // True after opening a "set a new password" email link, until the new password is saved.
+  recovery: typeof window !== 'undefined' && /type=recovery/.test(window.location.hash),
 }
 
 function remote() {
@@ -182,8 +184,11 @@ async function loadProfile() {
   const { data, error } = await supabase.from('profiles').select('id, display_name, phone, role').eq('id', uid).maybeSingle()
   if (error) throw error
   db.profile = data
-  // Finish a sign-up started before the sign-in email: save the name and number.
-  const pending = read(PENDING_KEY, null)
+  // Finish a sign-up: save the name and number typed on the sign-up form. They're
+  // kept on this phone and with the account, so confirming the email on another
+  // phone or in the mail app's browser still works.
+  const meta = db.session?.user?.user_metadata ?? {}
+  const pending = read(PENDING_KEY, null) ?? (meta.phone ? { name: meta.name ?? '', phone: meta.phone } : null)
   if (pending && (!data || data.role === 'shopper')) {
     const { error: err } = await supabase.rpc('become_seller', { p_name: pending.name, p_phone: pending.phone })
     if (!err) {
@@ -217,6 +222,8 @@ async function connect() {
   supabase.auth.onAuthStateChange((event, session) => {
     const before = db.session?.user?.id
     db.session = session
+    if (event === 'PASSWORD_RECOVERY') db.recovery = true
+    if (event === 'SIGNED_OUT') db.recovery = false
     if (event === 'INITIAL_SESSION') return // handled below
     if (session?.user?.id !== before) {
       // run outside the auth callback, as Supabase recommends
@@ -250,7 +257,16 @@ async function refresh() {
 // Turns database errors into sentences a seller can act on.
 function friendly(err) {
   const msg = err?.message ?? String(err)
-  if (/rate limit|too many/i.test(msg)) return 'Too many sign-in emails were sent just now. Please wait a few minutes and try again.'
+  if (/rate limit|too many/i.test(msg)) return 'Too many emails were sent just now. Please wait a few minutes and try again.'
+  if (/invalid login credentials/i.test(msg)) {
+    return 'That email and password don’t match. If you used to sign in with an email link, tap “Forgot password” to set a password.'
+  }
+  if (/email not confirmed/i.test(msg)) return 'Please confirm your email first: open the link we emailed you, then sign in.'
+  if (/already registered|already been registered|already exists/i.test(msg)) {
+    return 'There’s already an account with that email. Sign in instead, or tap “Forgot password”.'
+  }
+  if (/password should be|password is too short|weak password/i.test(msg)) return 'Please use a password of at least 8 characters.'
+  if (/same password|different from the old/i.test(msg)) return 'That’s already your password. Pick a new one.'
   if (/Token has expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'That code didn’t work. It may have expired, so ask for a new email.'
   if (/fetch|network/i.test(msg)) return 'Ahiwa couldn’t reach the market just now. Check your connection and try again.'
   if (/violates check constraint.*phone|whatsapp/i.test(msg)) return 'That WhatsApp number doesn’t look right.'
@@ -272,6 +288,20 @@ export function getAuth() {
     signedIn: !!db.session,
     email: db.session?.user?.email ?? '',
     error: db.error,
+    // Opened a "set a new password" link: ask for the new password now.
+    recovery: !!db.session && db.recovery,
+    // An account from before passwords (email links only) that hasn't set one yet.
+    needsPassword: !!db.session && !db.session.user?.user_metadata?.has_password && signInMethod() !== 'password',
+  }
+}
+
+// How this session was signed in ('password', 'otp', 'magiclink', 'recovery'...).
+function signInMethod() {
+  try {
+    const payload = JSON.parse(atob(db.session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return payload.amr?.[0]?.method ?? ''
+  } catch {
+    return ''
   }
 }
 
@@ -280,46 +310,87 @@ export function clearAuthError() {
   changed()
 }
 
-// Step one of signing up or in: email a sign-in link (and code) to the seller.
-// For a new seller, their name and WhatsApp number are kept until they're back.
-export async function sendSignInEmail({ email, name, phone, newSeller }) {
-  const cleanEmail = (email ?? '').trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error('Please add a working email address.')
-  if (newSeller) {
-    const cleanName = (name ?? '').trim()
-    if (!cleanName) throw new Error('Please add your name.')
-    const whatsapp = normalizePhone(phone)
-    if (!whatsapp) throw new Error('Please add a WhatsApp number buyers can reach, for example 0803 123 4567.')
-    write(PENDING_KEY, { name: cleanName.slice(0, 40), phone: whatsapp }, false)
-  }
-  const { error } = await supabase.auth.signInWithOtp({
-    email: cleanEmail,
-    options: {
-      emailRedirectTo: `${window.location.origin}/sell`,
-      shouldCreateUser: !!newSeller,
-      data: newSeller ? { name: (name ?? '').trim() } : undefined,
-    },
-  })
-  if (error) {
-    if (/signups not allowed|not found/i.test(error.message)) {
-      throw new Error('There’s no seller account with that email yet. Sign up instead.')
-    }
-    fail(error)
-  }
+const MIN_PASSWORD = 8
+
+function cleanEmail(email) {
+  const clean = (email ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new Error('Please add a working email address.')
+  return clean
 }
 
-// Step two, for emails that include a 6-digit code: type it instead of opening the link.
-export async function verifySignInCode(email, code) {
-  const token = String(code ?? '').replace(/\D/g, '')
-  if (token.length < 6) throw new Error('Type the code from the email.')
-  const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' })
+function checkPassword(password) {
+  if ((password ?? '').length < MIN_PASSWORD) throw new Error(`Please use a password of at least ${MIN_PASSWORD} characters.`)
+}
+
+// New seller: email, password, name and WhatsApp number. Ahiwa emails a link
+// to confirm the address once; after that the seller signs in with the password.
+// Returns { confirmEmail: true } when that email has been sent.
+export async function signUpWithPassword({ name, phone, email, password }) {
+  const address = cleanEmail(email)
+  const cleanName = (name ?? '').trim()
+  if (!cleanName) throw new Error('Please add your name.')
+  const whatsapp = normalizePhone(phone)
+  if (!whatsapp) throw new Error('Please add a WhatsApp number buyers can reach, for example 0803 123 4567.')
+  checkPassword(password)
+  write(PENDING_KEY, { name: cleanName.slice(0, 40), phone: whatsapp }, false)
+  const { data, error } = await supabase.auth.signUp({
+    email: address,
+    password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/sell`,
+      data: { name: cleanName.slice(0, 40), phone: whatsapp, has_password: true },
+    },
+  })
   if (error) fail(error)
+  // Supabase answers an email that already has an account with an empty user,
+  // so nobody can test which emails are registered. Say so gently.
+  if (data.user && data.user.identities?.length === 0) {
+    throw new Error('There’s already an account with that email. Sign in instead, or tap “Forgot password”.')
+  }
+  return { confirmEmail: !data.session }
+}
+
+export async function signInWithPassword(email, password) {
+  const address = cleanEmail(email)
+  if (!password) throw new Error('Please type your password.')
+  const { error } = await supabase.auth.signInWithPassword({ email: address, password })
+  if (error) fail(error)
+}
+
+// Sends the confirm-your-email link again after sign-up.
+export async function resendConfirmEmail(email) {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail(email),
+    options: { emailRedirectTo: `${window.location.origin}/sell` },
+  })
+  if (error) fail(error)
+}
+
+// "Forgot password": emails a link that opens the seller page, ready for a new password.
+// Also how sellers who signed up with email links set their first password.
+export async function sendPasswordReset(email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(email), {
+    redirectTo: `${window.location.origin}/sell`,
+  })
+  if (error) fail(error)
+}
+
+// Sets or changes the signed-in seller's password.
+export async function setPassword(password) {
+  checkPassword(password)
+  const { data, error } = await supabase.auth.updateUser({ password, data: { has_password: true } })
+  if (error) fail(error)
+  if (data?.user && db.session) db.session = { ...db.session, user: data.user }
+  db.recovery = false
+  changed()
 }
 
 export async function signOut() {
   if (supabase) await supabase.auth.signOut()
   db.session = null
   db.profile = null
+  db.recovery = false
   changed()
 }
 

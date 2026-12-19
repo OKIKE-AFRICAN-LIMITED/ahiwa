@@ -356,3 +356,13 @@ h1, h2 { line-height: 1.15; }
 .admin__table th, .admin__table td { padding: 0.5rem 0.65rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .admin__table th { color: var(--muted); font-weight: 600; background: #fbf6ee; }
 .admin__table tr:last-child td { border-bottom: 0; }
+
+/* ---------- password sign-in ---------- */
+.password-field { position: relative; display: block; }
+.password-field input { width: 100%; padding-right: 4.5rem; }
+.password-field__toggle {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); min-height: 34px;
+  padding: 0.3rem 0.7rem; border: 0; border-radius: 8px; background: #f1ebe3; color: var(--ink);
+  font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+}
+.card--attention { border: 2px solid var(--clay); }

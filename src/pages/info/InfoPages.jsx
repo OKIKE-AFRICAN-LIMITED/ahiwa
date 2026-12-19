@@ -19,7 +19,7 @@ export function AboutPage() {
       <ul>
         <li>The market is open to browse. The shops you see now are samples that show how a stall works.</li>
         <li>Basic stalls are free while Ahiwa launches. See the <Link to="/sell/terms">seller terms</Link>.</li>
-        <li>Sellers sign in with their email, so their shop works on any phone.</li>
+        <li>Sellers sign in with their email and password, so their shop works on any phone.</li>
         <li>Ahiwa does not take payments or deliver goods yet. Buyers and sellers agree on those over WhatsApp.</li>
       </ul>
       <h2>Who runs Ahiwa</h2>
@@ -50,8 +50,8 @@ export function HowItWorksPage() {
       <h2>For sellers</h2>
       <ol>
         <li>
-          <strong>Sign up.</strong> Add your name, the WhatsApp number buyers should reach, and your email. Ahiwa
-          emails you a sign-in link, so there's no password to remember.
+          <strong>Sign up.</strong> Add your name, the WhatsApp number buyers should reach, your email and a password.
+          Tap the link Ahiwa emails you once to confirm your email, then sign in with your password.
         </li>
         <li>
           <strong>Book a stall.</strong> Basic stalls are free during launch. Pick a spot, name your shop and choose
@@ -81,7 +81,7 @@ const FAQS = [
   ['What are sample shops?', 'Shops marked “Sample shop” are examples that show how Ahiwa works. They are not real sellers and you cannot order from them.'],
   ['Does it cost anything to sell?', 'Basic stalls are free during launch. Premium spots by the entrance will be paid. The seller terms page has the details.'],
   ['My phone can’t show the 3D market. Can I still shop?', 'Yes. Open “All shops” for a plain list of every shop and product. It works on any phone.'],
-  ['I’m a seller. What if I change phones or clear my browser?', 'Your shop is kept safe online. On a new phone, open Sell here, choose “I already have a seller account” and sign in with the same email.'],
+  ['I’m a seller. What if I change phones or clear my browser?', 'Your shop is kept safe online. On a new phone, open Sell here, choose “I already have a seller account” and sign in with the same email and password. Forgot it? Tap “Forgot password” and we’ll email you a link to set a new one.'],
   ['Who can see my shop?', 'Shop names, products, prices and your WhatsApp number are shown publicly so buyers can reach you.'],
 ]
 

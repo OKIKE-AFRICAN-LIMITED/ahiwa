@@ -4,6 +4,7 @@ import Brand from '../components/Brand.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
+import SetPasswordCard from '../components/SetPasswordCard.jsx'
 import { formatPhone, getAuth, getMyShops, getSeller, getSlots, isAdmin, signOut, updateSeller } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
@@ -16,11 +17,21 @@ export default function SellPage() {
   const auth = getAuth()
   const freeStalls = getSlots().filter((s) => !s.shop && s.bookable).length
   const [editing, setEditing] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const [passwordSaved, setPasswordSaved] = useState(false)
+  const passwordDone = () => {
+    setPasswordOpen(false)
+    setPasswordSaved(true)
+  }
 
   return (
     <main className="page">
       <Brand />
       <h1>Sell on Ahiwa</h1>
+      {auth.recovery && <SetPasswordCard recovery onDone={passwordDone} />}
+      {passwordSaved && seller && (
+        <p className="saved">Password saved. Next time, sign in with your email and this password.</p>
+      )}
       {!seller ? (
         <>
           <p className="muted">
@@ -46,10 +57,33 @@ export default function SellPage() {
               </button>
             </div>
             {editing && <SellerDetails seller={seller} remote={auth.remote} onSaved={() => setEditing(false)} />}
+            {auth.remote && !auth.recovery && (auth.needsPassword || passwordOpen) && (
+              <SetPasswordCard fromLink={auth.needsPassword && !passwordOpen} onDone={passwordDone} />
+            )}
             {auth.remote && (
               <div className="row">
                 {isAdmin() && <Link to="/admin" className="btn btn--small">Admin page</Link>}
-                <button type="button" className="btn btn--ghost btn--small" onClick={() => signOut()}>
+                {!auth.needsPassword && !auth.recovery && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--small"
+                    onClick={() => {
+                      setPasswordOpen(!passwordOpen)
+                      setPasswordSaved(false)
+                    }}
+                  >
+                    {passwordOpen ? 'Close' : 'Change password'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  onClick={() => {
+                    setPasswordOpen(false)
+                    setPasswordSaved(false)
+                    signOut()
+                  }}
+                >
                   Sign out
                 </button>
               </div>
