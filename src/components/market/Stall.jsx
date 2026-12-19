@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import Goods from './Goods.jsx'
 import StallFront from './StallFront.jsx'
+import { glow as glowRef } from './glow.js'
 import { useSurface } from './surfaces.js'
 import { fabricTexture, plankSignTexture, productCardTexture, valanceTexture, woodTexture } from './textures.js'
 import { formatPrice } from '../../lib/store.js'
@@ -244,7 +245,7 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         </mesh>
         <mesh position={[0, FRONT_TOP + 0.6, FRONT_Z + 0.12]}>
           <planeGeometry args={[3.54, 0.82]} />
-          <meshStandardMaterial map={sign} roughness={0.85} />
+          <meshStandardMaterial ref={glowRef} map={sign} emissiveMap={sign} emissive="#ffffff" emissiveIntensity={0.06} roughness={0.85} />
         </mesh>
 
         {/* a bare bulb hanging under the awning */}

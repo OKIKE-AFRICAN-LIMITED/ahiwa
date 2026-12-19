@@ -293,13 +293,13 @@ export function standingSpot(slot, distance = 4) {
 // fixed here; what it shows comes from the database (or BILLBOARDS below).
 // rotationY turns the board's face, like a stall's front.
 export const BILLBOARD_SPOTS = [
-  { id: 'hall-west', x: -11.4, z: -10, rotationY: Math.PI / 2, width: 6, height: 3, y: 4.4 },
-  { id: 'hall-east', x: 11.4, z: 6, rotationY: -Math.PI / 2, width: 6, height: 3, y: 4.4 },
-  { id: 'street-north', x: 30, z: STREET_B.northZ + 0.6, rotationY: 0, width: 6, height: 3, y: 4.2 },
-  { id: 'street-south', x: 22, z: STREET_B.southZ - 0.6, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
-  { id: 'street-end', x: 65.4, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
-  { id: 'lantern-north', x: 34, z: 29.4, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
-  { id: 'palm-garden', x: -50, z: -49.4, rotationY: 0, width: 8, height: 4, y: 3.4 },
+  { id: 'hall-west', name: 'Main hall, left side', x: -11.4, z: -10, rotationY: Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'hall-east', name: 'Main hall, right side', x: 11.4, z: 6, rotationY: -Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'street-north', name: 'Second Street, north side', x: 30, z: STREET_B.northZ + 0.6, rotationY: 0, width: 6, height: 3, y: 4.2 },
+  { id: 'street-south', name: 'Second Street, south side', x: 22, z: STREET_B.southZ - 0.6, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
+  { id: 'street-end', name: 'Fountain Corner, end of Second Street', x: 65.4, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
+  { id: 'lantern-north', name: 'Lantern Street, north side', x: 34, z: 29.4, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
+  { id: 'palm-garden', name: 'Baobab Garden, end of Palm Lane', x: -50, z: -49.4, rotationY: 0, width: 8, height: 4, y: 3.4 },
 ]
 
 // What the billboards show when the database can't be reached.

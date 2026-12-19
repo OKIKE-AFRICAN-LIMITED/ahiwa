@@ -123,6 +123,9 @@ export function getBackendStatus() {
   return db.status
 }
 
+// Businesses' billboard designs (a private bucket: see the billboard requests migration).
+const DESIGN_BUCKET = 'billboard-designs'
+
 function photoUrl(path) {
   if (!path) return ''
   return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl
@@ -171,15 +174,41 @@ function mapBillboard(row) {
   }
 }
 
+// Businesses' approved designs that are on today, by board: { imageUrl, link }.
+// Designs sit in a private bucket; the database lets anyone open approved ones
+// through short-lived links.
+async function billboardAdsNow() {
+  const out = new Map()
+  const { data, error } = await supabase.rpc('billboard_ads_now')
+  if (error || !data?.length) return out
+  const signed = await supabase.storage.from(DESIGN_BUCKET).createSignedUrls(
+    data.map((a) => a.image_path),
+    6 * 60 * 60,
+  )
+  if (signed.error) return out
+  data.forEach((a, i) => {
+    const url = signed.data?.[i]?.signedUrl
+    if (url) out.set(a.spot_id, { imageUrl: url, link: a.link ?? '', ad: true })
+  })
+  return out
+}
+
 async function loadMarket() {
   // Billboards are extras: if they can't be read, the built-in ones show.
   supabase
     .from('billboards')
     .select('id, headline, body, cta, link, image_path, color, is_on, sort_order')
     .order('sort_order')
-    .then(({ data, error }) => {
+    .then(async ({ data, error }) => {
       db.billboards = error || !data ? BILLBOARDS : data.filter((b) => b.is_on).map(mapBillboard)
       changed()
+      if (!error && data) {
+        const ads = await billboardAdsNow()
+        if (ads.size) {
+          db.billboards = db.billboards.map((b) => (ads.has(b.id) ? { ...b, ...ads.get(b.id) } : b))
+          changed()
+        }
+      }
     })
   const [stalls, shops] = await Promise.all([
     supabase.from('stalls').select('id, tier, is_bookable'),
@@ -791,6 +820,82 @@ export function searchMarket(query, category = '') {
     }
   }
   return results.sort((a, b) => b.score - a.score)
+}
+
+// ---------- billboard bookings by businesses ----------
+
+
+// Days already booked on each board: [{ spotId, start, end }] (dates as YYYY-MM-DD).
+export async function getBillboardBookedDates() {
+  if (!remote()) return []
+  const { data, error } = await supabase.rpc('billboard_booked_dates')
+  if (error) fail(error)
+  return (data ?? []).map((r) => ({ spotId: r.spot_id, start: r.start_date, end: r.end_date }))
+}
+
+// The signed-in person's own requests, newest first, with a preview of each design.
+export async function getMyBillboardRequests() {
+  if (!remote() || !db.session) return []
+  const { data, error } = await supabase
+    .from('billboard_requests')
+    .select('id, spot_id, business_name, whatsapp, link, note, image_path, start_date, end_date, status, review_note, created_at')
+    .eq('user_id', db.session.user.id)
+    .order('created_at', { ascending: false })
+  if (error) fail(error)
+  const rows = data ?? []
+  const signed = rows.length
+    ? await supabase.storage.from(DESIGN_BUCKET).createSignedUrls(
+        rows.map((r) => r.image_path),
+        60 * 60,
+      )
+    : { data: [] }
+  return rows.map((r, i) => ({
+    id: r.id,
+    spotId: r.spot_id,
+    business: r.business_name,
+    whatsapp: r.whatsapp,
+    link: r.link ?? '',
+    note: r.note,
+    start: r.start_date,
+    end: r.end_date,
+    status: r.status,
+    reviewNote: r.review_note,
+    createdAt: r.created_at,
+    imageUrl: signed.data?.[i]?.signedUrl ?? '',
+  }))
+}
+
+// Uploads a design (already cropped to the board's shape) and asks for a board.
+export async function requestBillboard({ spotId, design, business, whatsapp, link, start, end, note }) {
+  if (!remote()) throw new Error('Billboard bookings need the market database, which isn’t connected right now.')
+  if (!db.session) throw new Error('Please sign in first.')
+  const phone = normalizePhone(whatsapp)
+  if (!phone) throw new Error('Please enter a WhatsApp number we can reach you on.')
+  const cleanLink = String(link ?? '').trim()
+  if (cleanLink && !/^https:\/\/\S+$/.test(cleanLink)) throw new Error('A link must start with https:// and have no spaces.')
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const path = `${db.session.user.id}/${id}.jpg`
+  const up = await supabase.storage.from(DESIGN_BUCKET).upload(path, design, { contentType: 'image/jpeg', upsert: false })
+  if (up.error) fail(up.error)
+  const { error } = await supabase.rpc('request_billboard', {
+    p_spot_id: spotId,
+    p_image_path: path,
+    p_business_name: String(business ?? '').trim(),
+    p_whatsapp: phone,
+    p_link: cleanLink || null,
+    p_start: start,
+    p_end: end,
+    p_note: String(note ?? '').trim(),
+  })
+  if (error) {
+    await supabase.storage.from(DESIGN_BUCKET).remove([path])
+    fail(error)
+  }
+}
+
+export async function cancelBillboardRequest(id) {
+  const { error } = await supabase.rpc('cancel_billboard_request', { p_id: id })
+  if (error) fail(error)
 }
 
 // ---------- WhatsApp and money ----------

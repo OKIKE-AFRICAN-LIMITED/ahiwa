@@ -22,3 +22,23 @@ export function setGlow(level) {
     else m.emissiveIntensity = base * level
   }
 }
+
+// Things that show only at night (pools of lamp light on the ground): their
+// opacity follows how dark it is, 0 by day and 1 at night.
+export const NIGHT = new Set()
+
+export function nightOnly(material) {
+  if (!material) return
+  if (material.userData.nightBase === undefined) material.userData.nightBase = material.opacity
+  material.opacity = 0
+  material.visible = false
+  NIGHT.add(material)
+  return () => NIGHT.delete(material)
+}
+
+export function setNight(level) {
+  for (const m of NIGHT) {
+    m.opacity = m.userData.nightBase * level
+    m.visible = level > 0.01
+  }
+}

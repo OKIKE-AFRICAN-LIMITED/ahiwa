@@ -588,15 +588,7 @@ function StreetRow({ street, section, live, act }) {
 
 // ---------- billboards ----------
 
-const SPOT_NAMES = {
-  'hall-west': 'Main hall, left side',
-  'hall-east': 'Main hall, right side',
-  'street-north': 'Second Street, north side',
-  'street-south': 'Second Street, south side',
-  'street-end': 'Fountain Corner, end of Second Street',
-  'lantern-north': 'Lantern Street, north side',
-  'palm-garden': 'Baobab Garden, end of Palm Lane',
-}
+const SPOT_NAMES = Object.fromEntries(BILLBOARD_SPOTS.map((spot) => [spot.id, spot.name]))
 
 function Billboards({ boards, act }) {
   const known = new Set(BILLBOARD_SPOTS.map((s) => s.id))

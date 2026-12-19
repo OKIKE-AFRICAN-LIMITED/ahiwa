@@ -29,9 +29,14 @@ This repository is the **starter structure**: a working skeleton to build on, no
 - **Real surfaces**: weathered planks, rough wood posts, worn counter tops, rusty zinc roofs, red laterite earth,
   paving, plaster and cobbles are public-domain (CC0) photo textures from Poly Haven, in `public/textures` (about
   half a megabyte, credits in `CREDITS.md` there). Computers also get their bump ("normal") maps; phones skip them.
-- **Day to dusk**: every eight minutes the light turns from day to a golden late afternoon to dusk, when lamps and
-  lanterns glow brighter, and back. Computers draw live shadows as the sun moves; phones draw the shadows once with the
+- **Your own time of day**: the market follows each visitor's own clock: morning, day, a golden late afternoon, dusk
+  and night, with stars, a moon, glowing lamps and lanterns, lit stall signs and pools of lamplight on the ground (no
+  real lights, so phones stay smooth). Computers draw live shadows as the sun moves; phones draw the shadows once with the
   sun held still and reuse them, so they get real shadows for almost nothing.
+- **Billboard bookings** (`/advertise`): a signed-in business picks a board and dates, uploads a design (cropped to the
+  board's 2:1 shape) and adds a link and a WhatsApp number. Designs go to a private storage bucket; an admin approves
+  or turns each one down in the admin app, and only approved designs show, on their dates. Price is agreed on WhatsApp
+  for now.
 - **A town round the market**: painted houses with zinc roofs and water tanks beyond the fences, street lamps with
   glowing lanterns along both walkways, and soft shade under every stall. Light comes from a warm sky as well as the
   sun. Computers also get soft contact shadows, a glow round the lamps and darker corners (`Effects.jsx`), which phones

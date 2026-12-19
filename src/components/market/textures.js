@@ -222,6 +222,19 @@ export function blobTexture() {
   })
 }
 
+// A soft round spot of light, white in the middle and fading out (for pools
+// of lamplight on the ground at night).
+export function lightPoolTexture() {
+  return canvasTexture('light-pool', 64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2)
+    g.addColorStop(0, 'rgba(255,255,255,1)')
+    g.addColorStop(0.45, 'rgba(255,255,255,0.45)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+  })
+}
+
 // Mural on the back wall.
 export function muralTexture() {
   return canvasTexture('mural', 1024, 256, (ctx, w, h) => {

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { HALL, LAMPS, PAVING, SQUARE, UMBRELLAS, outsideDistance } from '../../data/market.js'
-import { glow } from './glow.js'
+import { glow, nightOnly } from './glow.js'
 import { useSurface } from './surfaces.js'
-import { blobTexture, buildingTexture } from './textures.js'
+import { blobTexture, buildingTexture, lightPoolTexture } from './textures.js'
 
 // Everything around the market itself: street lamps along the walkways and
 // a town of painted houses beyond the fences. Both are instanced, so the
@@ -154,7 +154,9 @@ function Lamps() {
   const arms = useRef()
   const heads = useRef()
   const bulbs = useRef()
+  const pools = useRef()
   const n = LAMPS.length
+  const pool = useMemo(() => lightPoolTexture(), [])
 
   useLayoutEffect(() => {
     LAMPS.forEach((l, i) => {
@@ -166,8 +168,11 @@ function Lamps() {
       arms.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.45, 4.15, l.z + dz * 0.45), q, s.set(1, 1, 1)))
       heads.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.95, l.z + dz * 0.9), q, s.set(1, 1, 1)))
       bulbs.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.78, l.z + dz * 0.9), q, s.set(1, 1, 1)))
+      // a pool of warm light on the ground under the lantern, shown at night
+      const lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
+      pools.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 0.04, l.z + dz * 0.9), lay, s.set(7, 7, 1)))
     })
-    ;[poles, arms, heads, bulbs].forEach((r) => (r.current.instanceMatrix.needsUpdate = true))
+    ;[poles, arms, heads, bulbs, pools].forEach((r) => (r.current.instanceMatrix.needsUpdate = true))
   }, [])
 
   return (
@@ -187,6 +192,18 @@ function Lamps() {
       <instancedMesh ref={bulbs} args={[undefined, undefined, n]}>
         <sphereGeometry args={[0.13, 10, 8]} />
         <meshStandardMaterial ref={glow} color="#fff6d8" emissive="#ffcf70" emissiveIntensity={2.4} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={pools} args={[undefined, undefined, n]} frustumCulled={false} renderOrder={2}>
+        <planeGeometry />
+        <meshBasicMaterial
+          ref={nightOnly}
+          map={pool}
+          color="#ffb35c"
+          transparent
+          opacity={0.5}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
       </instancedMesh>
     </group>
   )

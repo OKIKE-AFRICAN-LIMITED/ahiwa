@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Environment, Lightformer, PerformanceMonitor, Sky } from '@react-three/drei'
+import { Environment, Lightformer, PerformanceMonitor, Sky, Stars } from '@react-three/drei'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { AREAS, STREETS } from '../../data/market.js'
@@ -12,7 +12,7 @@ import Streets from './Streets.jsx'
 import Surroundings, { GroundShade } from './Surroundings.jsx'
 import Billboards from './Billboards.jsx'
 import MarketTextures from './materials.jsx'
-import { setGlow } from './glow.js'
+import { setGlow, setNight } from './glow.js'
 
 // The finishing effects load only on devices that use them.
 const Effects = lazy(() => import('./Effects.jsx'))
@@ -131,49 +131,71 @@ function StreetStalls({ street, cull, children }) {
   return <group ref={ref}>{children}</group>
 }
 
-// The day turns slowly to a golden late afternoon, then to dusk with the
-// lanterns glowing, and back, every eight minutes. On phones the sun's
-// direction stays put (its shadows are drawn once); only the colours change.
-const CYCLE = 480 // seconds
+// The market's time of day follows the visitor's own clock: morning, day,
+// a golden late afternoon, dusk and night, so someone in Lagos at 9 PM and
+// someone in New York at 9 PM both see night. At night the lamps and lanterns
+// glow, stall signs light up and warm pools of lamplight lie on the ground,
+// all without real lights, so phones stay smooth.
+// On phones the sun's direction stays put (its shadows are drawn once); only
+// the colours change.
 const KEYS = [
-  // t: seconds into the cycle
-  { t: 0, name: 'day' },
-  { t: 200, name: 'day' },
-  { t: 260, name: 'golden' },
-  { t: 300, name: 'golden' },
-  { t: 350, name: 'dusk' },
-  { t: 410, name: 'dusk' },
-  { t: 480, name: 'day' },
+  // hour of the day (0 to 24, with minutes as a fraction) and the look then
+  { h: 0, name: 'night' },
+  { h: 5, name: 'night' },
+  { h: 6, name: 'dawn' },
+  { h: 7.5, name: 'day' },
+  { h: 16, name: 'day' },
+  { h: 17.3, name: 'golden' },
+  { h: 18.4, name: 'dusk' },
+  { h: 19.4, name: 'night' },
+  { h: 24, name: 'night' },
 ]
 const LOOKS = {
   day: {
     sun: '#ffd9a0', sunI: 1.9, elev: 0.84, sky: '#ffeccc', ground: '#6e3f22', hemiI: 0.5,
-    fill: '#bcd4ff', fillI: 0.35, fog: '#f6dfb8', env: 0.55, glow: 1, skyElev: 0.37,
+    fill: '#bcd4ff', fillI: 0.35, fog: '#f6dfb8', env: 0.55, glow: 1, skyElev: 0.37, night: 0,
+  },
+  dawn: {
+    sun: '#ffc49a', sunI: 1.3, elev: 0.45, sky: '#f3d6d0', ground: '#5a3424', hemiI: 0.42,
+    fill: '#b6c4ff', fillI: 0.35, fog: '#eacbbd', env: 0.4, glow: 1.6, skyElev: 0.08, night: 0.15,
   },
   golden: {
     sun: '#ffb36b', sunI: 1.65, elev: 0.5, sky: '#ffd8aa', ground: '#6a3a20', hemiI: 0.45,
-    fill: '#b8c8ff', fillI: 0.33, fog: '#f2c79a', env: 0.45, glow: 1.4, skyElev: 0.16,
+    fill: '#b8c8ff', fillI: 0.33, fog: '#f2c79a', env: 0.45, glow: 1.4, skyElev: 0.16, night: 0,
   },
   dusk: {
     sun: '#ff8a5c', sunI: 0.95, elev: 0.3, sky: '#bfa8d8', ground: '#4a2c22', hemiI: 0.44,
-    fill: '#9fb4ff', fillI: 0.42, fog: '#b78f95', env: 0.34, glow: 2.6, skyElev: 0.04,
+    fill: '#9fb4ff', fillI: 0.42, fog: '#b78f95', env: 0.32, glow: 2.6, skyElev: 0.02, night: 0.45,
+  },
+  // moonlight: cool, dim, from high up; the sky's sun sits below the horizon
+  night: {
+    sun: '#a9bcff', sunI: 0.38, elev: 0.95, sky: '#2c3d6e', ground: '#1c1410', hemiI: 0.42,
+    fill: '#6f86c9', fillI: 0.28, fog: '#141c33', env: 0.16, glow: 3.6, skyElev: -0.25, night: 1,
   },
 }
 const TARGET = new THREE.Vector3(3, 0, -10) // the middle of the market
 const AZIMUTH = Math.atan2(8, 18) // the sun comes from the east-north-east
 
-function lookAt(time) {
-  const t = time % CYCLE
-  let i = 0
-  while (KEYS[i + 1].t < t) i++
-  const a = KEYS[i]
-  const b = KEYS[i + 1]
-  const k = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t)
-  return { a: LOOKS[a.name], b: LOOKS[b.name], k: k * k * (3 - 2 * k) }
+// Which way the sun (or the moon) is, for a height above the horizon in radians.
+function sunDir(elev) {
+  return new THREE.Vector3(Math.cos(elev) * Math.cos(AZIMUTH), Math.sin(elev), Math.cos(elev) * Math.sin(AZIMUTH))
+}
+const MOON_DIR = sunDir(0.62)
+
+// The visitor's own time of day, in hours.
+function localHour() {
+  const d = new Date()
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600
 }
 
-// Start at a random point of the day, so visitors don't all arrive at noon.
-const START = Math.random() * 200
+function lookAt(hour) {
+  let i = 0
+  while (KEYS[i + 1].h < hour) i++
+  const a = KEYS[i]
+  const b = KEYS[i + 1]
+  const k = b.h === a.h ? 0 : (hour - a.h) / (b.h - a.h)
+  return { a: LOOKS[a.name], b: LOOKS[b.name], k: k * k * (3 - 2 * k) }
+}
 
 function DayCycle({ q }) {
   const sun = useRef()
@@ -189,17 +211,19 @@ function DayCycle({ q }) {
   const c = useMemo(() => ({ a: new THREE.Color(), b: new THREE.Color() }), [])
   const lerpColor = (out, x, y, k) => out.set(c.a.set(x).lerp(c.b.set(y), k))
   const num = (x, y, k) => x + (y - x) * k
-  const sunDir = (elev) =>
-    new THREE.Vector3(Math.cos(elev) * Math.cos(AZIMUTH), Math.sin(elev), Math.cos(elev) * Math.sin(AZIMUTH))
 
-  const last = useRef(-1)
+  const last = useRef(-10)
+  const stars = useRef()
+  const moon = useRef()
 
-  useFrame(({ clock, scene }) => {
-    const time = START + clock.elapsedTime
-    // colours change slowly: on phones, once every half second is plenty
-    if (!q.decor && time - last.current < 0.5) return
-    last.current = time
-    const { a, b, k } = lookAt(time)
+  useFrame(({ clock, scene, camera }) => {
+    // the stars and the moon stay far away wherever the shopper walks
+    stars.current?.position.copy(camera.position)
+    moon.current?.position.copy(camera.position).addScaledVector(MOON_DIR, 150)
+    // the light changes slowly: once a second is plenty
+    if (clock.elapsedTime - last.current < 1) return
+    last.current = clock.elapsedTime
+    const { a, b, k } = lookAt(localHour())
     if (sun.current) {
       lerpColor(sun.current.color, a.sun, b.sun, k)
       sun.current.intensity = num(a.sunI, b.sunI, k)
@@ -221,6 +245,10 @@ function DayCycle({ q }) {
     const uniforms = sky.current?.material?.uniforms
     if (uniforms) uniforms.sunPosition.value.copy(sunDir(num(a.skyElev, b.skyElev, k))).multiplyScalar(100)
     setGlow(num(a.glow, b.glow, k))
+    const night = num(a.night, b.night, k)
+    setNight(night)
+    if (stars.current) stars.current.visible = night > 0.4
+    if (moon.current) moon.current.visible = night > 0.4
   })
 
   const size = q.shadowMap || 1024
@@ -228,6 +256,13 @@ function DayCycle({ q }) {
     <>
       <color attach="background" args={['#f6dfb8']} />
       <primitive attach="fog" object={fog} />
+      <group ref={stars} visible={false}>
+        <Stars radius={140} depth={30} count={q.decor ? 2500 : 900} factor={4} saturation={0} fade speed={0.3} />
+      </group>
+      <mesh ref={moon} visible={false}>
+        <sphereGeometry args={[3.2, 24, 16]} />
+        <meshBasicMaterial color="#f4efdc" fog={false} toneMapped={false} />
+      </mesh>
       <Sky ref={sky} sunPosition={[45, 18, 20]} turbidity={7} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
       {/* soft light from all round: a warm sky, a bright sun patch and the red earth,
           drawn once into a light map. Gives the painted surfaces gentle, natural shading. */}

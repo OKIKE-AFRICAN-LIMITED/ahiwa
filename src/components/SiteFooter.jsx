@@ -13,6 +13,7 @@ export default function SiteFooter() {
         <Link to="/shops">All shops</Link>
         <Link to="/how-it-works">How it works</Link>
         <Link to="/sell">Sell here</Link>
+        <Link to="/advertise">Advertise</Link>
         <Link to="/sell/terms">Seller terms</Link>
         <Link to="/about">About</Link>
         <Link to="/faq">FAQ</Link>

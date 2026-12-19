@@ -7,6 +7,7 @@ import SellPage from './pages/SellPage.jsx'
 import ManageShopPage from './pages/ManageShopPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ShopsPage from './pages/ShopsPage.jsx'
+import AdvertisePage from './pages/AdvertisePage.jsx'
 import {
   AboutPage,
   ContactPage,
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/book" element={<BookStallPage />} />
         <Route path="/sell" element={<SellPage />} />
         <Route path="/sell/shop/:shopId" element={<ManageShopPage />} />
+        <Route path="/advertise" element={<AdvertisePage />} />
         <Route
           path="/admin"
           element={
