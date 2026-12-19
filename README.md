@@ -12,11 +12,19 @@ This repository is the **starter structure**: a working skeleton to build on, no
 - **An open-air Nigerian market in 3D**: red earth, a paved walkway, striped stall awnings, painted signboards,
   bunting and bulbs overhead, a green-and-white gate, shade trees and shoppers walking about.
   Each stall shows goods that match its category (fabric bolts, soup bowls, carvings, phones and so on).
+- **Entrance gate and central square**: painted pillars, an arch with the AHIWA sign facing both ways, flags and
+  lamps. The walkway leads to a laid-stone square with a big shade tree on a round seat, traders under striped
+  umbrellas, benches and bunting.
+- **People**: shoppers, sellers and hawkers built from simple shapes, with geles, caps, wrappers and kaftans. Walkers
+  swing their arms and legs along the walkway and round the square, some carrying trays on their heads; sellers stand
+  behind counters and wave now and then. Each body part is one instanced mesh, so the crowd costs about ten draw calls.
+- **Goods in front of stalls**: basins of tomatoes and pepper, sacks of grain, stacked yams, a rail of Ankara gowns,
+  carved stools and a drum, speakers and a phone showcase, depending on the shop's category.
 - **Real wooden stalls**: plank walls and counters with grain and knots, four posts and beams, a striped cloth
   awning that sags between the posts, a painted signboard with the shop's name, and a bare bulb.
   The shop's own products hang on the back wall in small frames: the seller's photo (or the product's name)
   with its price underneath.
-- **Market sounds** made in the browser (crowd murmur, distant voices, a talking drum), off until you tap the
+- **Market sounds** made in the browser (crowd murmur, distant voices, a talking drum, a highlife guitar from the square, a hawker's bell and a far-off motorbike horn), off until you tap the
   speaker button, with a mute.
 - **Walking controls**: W A S D or arrow keys on a computer, an on-screen joystick on a phone, drag to look around.
   Stalls are solid, so you walk around them, not through them.

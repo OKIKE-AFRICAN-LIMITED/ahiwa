@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import Goods from './Goods.jsx'
+import StallFront from './StallFront.jsx'
 import { fabricTexture, plankSignTexture, productCardTexture, valanceTexture, woodTexture } from './textures.js'
 import { formatPrice } from '../../lib/store.js'
 
@@ -259,6 +260,7 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         {shop ? (
           <>
             <Goods category={shop.category} color={shop.color} wall={!hasProducts} />
+            <StallFront category={shop.category} color={shop.color} detail={detail} />
             {hasProducts && <ShelfProducts shop={shop} detail={detail} />}
           </>
         ) : (

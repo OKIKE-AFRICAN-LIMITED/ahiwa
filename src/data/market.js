@@ -6,9 +6,36 @@ export const HALL = {
   id: 'main-hall',
   name: 'Main Hall',
   width: 24, // metres, along x
-  length: 44, // metres, along z
-  entranceZ: 22, // shoppers start here, facing into the hall
+  length: 58, // metres, along z, from the back wall to the gate
+  entranceZ: 22, // the gate; shoppers start just inside, facing into the hall
+  backZ: -36, // the back wall, behind the central square
 }
+
+// The open square at the far end of the walkway: a big shade tree on a round
+// seat in the middle, traders under umbrellas around it.
+export const SQUARE = {
+  x: 0,
+  z: -26,
+  radius: 8.5,
+  seatRadius: 2.1, // the raised round seat around the tree
+}
+
+// Market umbrellas around the square, each with a small trader's table.
+export const UMBRELLAS = [
+  { x: -7.2, z: -22, color: '#c2410c', goods: 'tomatoes' },
+  { x: 7.2, z: -22, color: '#15803d', goods: 'oranges' },
+  { x: -7.4, z: -31, color: '#0369a1', goods: 'peppers' },
+  { x: 7.4, z: -31, color: '#a16207', goods: 'grains' },
+  { x: 0, z: -34, color: '#be185d', goods: 'drinks' },
+]
+
+// Round things the shopper can't walk through: { x, z, r } in metres.
+export const OBSTACLES = [
+  { x: SQUARE.x, z: SQUARE.z, r: SQUARE.seatRadius + 0.35 },
+  ...UMBRELLAS.map((u) => ({ x: u.x, z: u.z, r: 1.05 })),
+  { x: -4.1, z: 21.6, r: 0.75 }, // gate pillars
+  { x: 4.1, z: 21.6, r: 0.75 },
+]
 
 // Stall slots: fixed spots in the hall that sellers can book.
 // "premium" slots sit by the entrance and along the main walkway.

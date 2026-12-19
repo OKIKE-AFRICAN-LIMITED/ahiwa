@@ -99,22 +99,126 @@ export function signTexture(title, subtitle, bg, { premium = false, muted = fals
   })
 }
 
-// The big painted gate sign.
+// The big painted gate sign: a green board with a cream border, the name in
+// large letters and a row of painted diamonds along the bottom.
 export function gateTexture() {
-  return canvasTexture('gate', 1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#0f5132'
+  return canvasTexture('gate-v2', 1024, 320, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, '#126b41')
+    g.addColorStop(1, '#0b4a2c')
+    ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#f8f3e6'
-    ctx.fillRect(0, h * 0.12, w, h * 0.06)
-    ctx.fillRect(0, h * 0.82, w, h * 0.06)
+    ctx.strokeStyle = '#f8f3e6'
+    ctx.lineWidth = 10
+    ctx.strokeRect(14, 14, w - 28, h - 28)
+    ctx.strokeStyle = '#f4c542'
+    ctx.lineWidth = 3
+    ctx.strokeRect(28, 28, w - 56, h - 56)
+    // painted diamonds
+    for (let i = 0; i < 22; i++) {
+      const x = 60 + i * ((w - 120) / 21)
+      ctx.fillStyle = ['#f4c542', '#c2410c', '#f8f3e6'][i % 3]
+      ctx.beginPath()
+      ctx.moveTo(x, h - 62)
+      ctx.lineTo(x + 11, h - 50)
+      ctx.lineTo(x, h - 38)
+      ctx.lineTo(x - 11, h - 50)
+      ctx.closePath()
+      ctx.fill()
+    }
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'
+    ctx.shadowOffsetY = 4
+    ctx.shadowBlur = 6
     ctx.fillStyle = '#fff8e7'
-    ctx.font = "900 112px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    ctx.fillText('AHIWA MARKET', w / 2, h * 0.47)
+    ctx.font = "900 130px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    ctx.fillText('AHIWA', w / 2, h * 0.38)
+    ctx.shadowColor = 'transparent'
     ctx.fillStyle = '#f4c542'
-    ctx.font = "600 34px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    ctx.fillText('MARKET OF THE WORLD · WELCOME', w / 2, h * 0.7)
+    ctx.font = "700 38px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    ctx.fillText('AHỊA ỤWA · MARKET OF THE WORLD', w / 2, h * 0.66)
+  })
+}
+
+// Painted bands for the gate pillars: zigzags and dots in market colours.
+export function pillarTexture() {
+  return canvasTexture('pillar', 128, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#f8f3e6'
+    ctx.fillRect(0, 0, w, h)
+    const band = (y, color) => {
+      ctx.fillStyle = color
+      ctx.fillRect(0, y, w, 46)
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#f8f3e6'
+      ctx.beginPath()
+      for (let x = 0; x <= w; x += 16) ctx.lineTo(x, y + ((x / 16) % 2 ? 10 : 36))
+      ctx.stroke()
+    }
+    band(30, '#15803d')
+    band(150, '#c2410c')
+    band(270, '#15803d')
+    band(390, '#c2410c')
+    ctx.fillStyle = '#a16207'
+    for (let y = 100; y < h; y += 120) {
+      for (let x = 16; x < w; x += 32) {
+        ctx.beginPath()
+        ctx.arc(x, y, 5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  })
+}
+
+// Wedges of two colours for a round market umbrella, drawn around the u axis.
+export function umbrellaTexture(color) {
+  return canvasTexture(`umbrella-${color}`, 512, 64, (ctx, w, h) => {
+    const n = 8
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = i % 2 ? '#fbf3e4' : color
+      ctx.fillRect((i * w) / n, 0, w / n + 1, h)
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.12)'
+    ctx.fillRect(0, h - 8, w, 8)
+  })
+}
+
+// Laid stone circles for the square.
+export function plazaTexture() {
+  return canvasTexture('plaza', 1024, 1024, (ctx, w, h) => {
+    ctx.fillStyle = '#c9b79c'
+    ctx.fillRect(0, 0, w, h)
+    const cx = w / 2
+    const cy = h / 2
+    let seed = 11
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    for (let ring = 1; ring < 12; ring++) {
+      const r0 = ring * 42
+      const r1 = r0 + 42
+      const pieces = Math.max(8, Math.round(ring * 7))
+      for (let i = 0; i < pieces; i++) {
+        const a0 = (i / pieces) * Math.PI * 2
+        const a1 = ((i + 1) / pieces) * Math.PI * 2
+        const t = rand()
+        ctx.fillStyle = ring % 4 === 0 ? (t > 0.5 ? '#9a3412' : '#a8431c') : `hsl(${30 + t * 10}, ${18 + t * 10}%, ${64 + t * 10}%)`
+        ctx.beginPath()
+        ctx.arc(cx, cy, r1 - 3, a0 + 0.01, a1 - 0.01)
+        ctx.arc(cx, cy, r0 + 3, a1 - 0.01, a0 + 0.01, true)
+        ctx.closePath()
+        ctx.fill()
+      }
+    }
+  })
+}
+
+// A soft dark spot used as a cheap shadow under people on phones.
+export function blobTexture() {
+  return canvasTexture('blob', 64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2)
+    g.addColorStop(0, 'rgba(0,0,0,0.55)')
+    g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
   })
 }
 

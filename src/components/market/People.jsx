@@ -1,0 +1,267 @@
+import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { SQUARE, UMBRELLAS } from '../../data/market.js'
+import { blobTexture } from './textures.js'
+
+// Shoppers, sellers and hawkers made of simple shapes: legs, a wrapper or
+// trousers, a top, arms, a head and a gele or cap. Each body part is one
+// instanced mesh, so the whole crowd costs about ten draw calls even on phones.
+
+const CLOTH = ['#c2410c', '#15803d', '#7c3aed', '#f4c542', '#0369a1', '#be185d', '#0f766e', '#fbf3e4', '#a16207', '#1e3a8a', '#dc2626']
+const DARK = ['#1f2937', '#3f2a1d', '#374151', '#1e3a8a', '#44403c']
+const SKIN = ['#5a3825', '#6b4430', '#7d5038', '#4a2e1f', '#8a5a3c', '#3d2618']
+const TRAY = ['#e85d04', '#ffba08', '#d62828', '#2d6a4f', '#e9d8a6']
+
+// Body parts. Each is a unit shape; every person gets a matrix and colour per part.
+const PARTS = ['legL', 'legR', 'skirt', 'torso', 'armL', 'armR', 'head', 'hat', 'tray', 'load']
+
+function seeded(seed) {
+  let s = seed
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
+}
+
+// The loop that walkers follow: down one side of the walkway, round the square
+// behind the tree, back up the other side, and across in front of the gate.
+function buildLoop() {
+  const pts = []
+  const { x: cx, z: cz } = SQUARE
+  const R = 5.4
+  pts.push(new THREE.Vector3(-1.2, 0, 19.5))
+  pts.push(new THREE.Vector3(-1.2, 0, -18.5))
+  const a0 = Math.PI / 2 + 0.24
+  const a1 = Math.PI / 2 - 0.24 + Math.PI * 2
+  for (let i = 0; i <= 28; i++) {
+    const a = a0 + ((a1 - a0) * i) / 28
+    pts.push(new THREE.Vector3(cx + Math.cos(a) * R, 0, cz + Math.sin(a) * R))
+  }
+  pts.push(new THREE.Vector3(1.2, 0, -18.5))
+  pts.push(new THREE.Vector3(1.2, 0, 19.5))
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.1)
+  return { curve, length: curve.getLength() }
+}
+
+function makePeople(slots, count) {
+  const rand = seeded(13)
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)]
+  const list = []
+  const person = (props) => {
+    const woman = rand() < 0.55
+    list.push({
+      woman,
+      height: 0.92 + rand() * 0.14,
+      top: pick(CLOTH),
+      bottom: woman ? pick(CLOTH) : pick(DARK),
+      skin: pick(SKIN),
+      hat: woman ? (rand() < 0.75 ? 'gele' : 'none') : rand() < 0.5 ? 'fila' : 'none',
+      hatColor: woman ? pick(CLOTH) : pick(['#7c2d12', '#1f2937', '#fbf3e4', '#15803d']),
+      phase: rand() * 100,
+      speed: 0.9 + rand() * 0.5,
+      ...props,
+    })
+  }
+
+  // sellers behind the counters of shops
+  slots.forEach((slot) => {
+    if (!slot.shop) return
+    const dir = slot.side === 'left' ? 1 : -1
+    person({ kind: 'seller', x: slot.x + dir * 0.25, z: slot.z + (rand() - 0.5) * 1.2, yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2 })
+  })
+  // traders under the umbrellas in the square
+  UMBRELLAS.forEach((u) => person({ kind: 'seller', x: u.x, z: u.z - 0.75, yaw: 0 }))
+  // walkers on the loop, a few carrying trays on their heads
+  for (let i = 0; i < 12; i++) {
+    person({ kind: 'walk', offset: i / 12 + rand() * 0.03, lane: (rand() - 0.5) * 0.7, tray: i % 4 === 1, trayColor: pick(TRAY) })
+  }
+  // browsers in front of stalls
+  slots.forEach((slot, i) => {
+    if (!slot.shop && i % 2) return
+    const dir = slot.side === 'left' ? 1 : -1
+    person({ kind: 'stand', x: slot.x + dir * 3.05, z: slot.z + (rand() - 0.5) * 2.2, yaw: dir > 0 ? -Math.PI / 2 : Math.PI / 2 })
+  })
+  // people chatting in the square, in pairs facing each other
+  const chats = [
+    [-2.7, -23.3],
+    [2.9, -28.6],
+    [-2.2, -29.2],
+  ]
+  chats.forEach(([x, z]) => {
+    person({ kind: 'stand', x: x - 0.4, z, yaw: Math.PI / 2 })
+    person({ kind: 'stand', x: x + 0.4, z, yaw: -Math.PI / 2 })
+  })
+  return list.slice(0, count)
+}
+
+// Scratch objects, reused every frame.
+const base = new THREE.Matrix4()
+const part = new THREE.Matrix4()
+const tmpM = new THREE.Matrix4()
+const pos = new THREE.Vector3()
+const quat = new THREE.Quaternion()
+const scl = new THREE.Vector3()
+const Y = new THREE.Vector3(0, 1, 0)
+const X = new THREE.Vector3(1, 0, 0)
+const Z = new THREE.Vector3(0, 0, 1)
+const zero = new THREE.Matrix4().makeScale(0, 0, 0)
+const tangent = new THREE.Vector3()
+
+// A limb hanging from a pivot: rotate about x by `swing`, then reach down.
+function limb(out, px, py, pz, swing, w, len, d, roll = 0) {
+  out.makeTranslation(px, py, pz)
+  if (roll) out.multiply(tmpM.makeRotationAxis(Z, roll))
+  out.multiply(tmpM.makeRotationAxis(X, swing))
+  out.multiply(tmpM.makeTranslation(0, -len / 2, 0))
+  out.multiply(tmpM.makeScale(w, len, d))
+  return out
+}
+
+function box(out, x, y, z, w, h, d) {
+  return out.makeTranslation(x, y, z).multiply(tmpM.makeScale(w, h, d))
+}
+
+export default function People({ slots, count = 20, blobShadows = false }) {
+  const refs = useRef({})
+  const blobs = useRef()
+  const loop = useMemo(() => buildLoop(), [])
+  const people = useMemo(() => makePeople(slots, count), [slots, count])
+  const blob = useMemo(() => blobTexture(), [])
+
+  const update = (t) => {
+    const r = refs.current
+    people.forEach((p, i) => {
+      let x = p.x
+      let z = p.z
+      let yaw = p.yaw ?? 0
+      let swing = 0
+      let bob = 0
+      let armL = 0
+      let armR = 0
+      let lean = 0
+
+      if (p.kind === 'walk') {
+        const u = (p.offset + (t * p.speed) / loop.length) % 1
+        loop.curve.getPointAt(u, pos)
+        loop.curve.getTangentAt(u, tangent)
+        // step sideways from the centre line to keep two-way traffic apart
+        x = pos.x + tangent.z * p.lane
+        z = pos.z - tangent.x * p.lane
+        yaw = Math.atan2(tangent.x, tangent.z)
+        const step = t * p.speed * 5.2 + p.phase
+        swing = Math.sin(step) * 0.55
+        bob = Math.abs(Math.cos(step)) * 0.035
+        armL = -swing * 0.8
+        armR = swing * 0.8
+        if (p.tray) armL = -2.85 // holding the tray on the head
+      } else {
+        // standing: a little sway and breathing; sellers now and then wave a hand
+        const s = t * 0.9 + p.phase
+        lean = Math.sin(s * 0.5) * 0.025
+        armL = Math.sin(s) * 0.06
+        armR = -Math.sin(s * 1.1) * 0.06
+        if (p.kind === 'seller' && Math.sin(t * 0.35 + p.phase) > 0.93) armR = -2.4 + Math.sin(t * 7) * 0.25
+      }
+
+      const h = p.height
+      base.compose(pos.set(x, bob, z), quat.setFromAxisAngle(Y, yaw), scl.set(h, h, h))
+      if (lean) base.multiply(tmpM.makeRotationAxis(Z, lean))
+
+      const put = (name, local) => r[name]?.setMatrixAt(i, part.multiplyMatrices(base, local))
+
+      put('legL', limb(tmpPart(), -0.1, 0.86, 0, swing, 0.13, 0.84, 0.14))
+      put('legR', limb(tmpPart(), 0.1, 0.86, 0, -swing, 0.13, 0.84, 0.14))
+      if (p.woman) put('skirt', box(tmpPart(), 0, 0.5, 0, 0.27, 0.76, 0.27))
+      else r.skirt?.setMatrixAt(i, zero)
+      // men's tops run a little longer, like a kaftan
+      put('torso', p.woman ? box(tmpPart(), 0, 1.16, 0, 0.4, 0.6, 0.24) : box(tmpPart(), 0, 1.08, 0, 0.44, 0.76, 0.26))
+      put('armL', limb(tmpPart(), -0.27, 1.42, 0, armL, 0.1, 0.62, 0.11, -0.06))
+      put('armR', limb(tmpPart(), 0.27, 1.42, 0, armR, 0.1, 0.62, 0.11, 0.06))
+      put('head', box(tmpPart(), 0, 1.6, 0, 0.13, 0.15, 0.13))
+      if (p.hat === 'gele') put('hat', box(tmpPart(), 0, 1.74, -0.02, 0.21, 0.11, 0.18))
+      else if (p.hat === 'fila') put('hat', box(tmpPart(), 0.02, 1.72, 0, 0.125, 0.07, 0.125))
+      else put('hat', box(tmpPart(), 0, 1.64, -0.015, 0.135, 0.12, 0.135)) // hair
+      if (p.tray) {
+        put('tray', box(tmpPart(), 0, 1.78, 0, 0.32, 0.05, 0.32))
+        put('load', box(tmpPart(), 0, 1.82, 0, 0.26, 0.1, 0.26))
+      } else {
+        r.tray?.setMatrixAt(i, zero)
+        r.load?.setMatrixAt(i, zero)
+      }
+      if (blobShadows && blobs.current) {
+        blobs.current.setMatrixAt(i, part.compose(pos.set(x, 0.025, z), quat.setFromAxisAngle(X, -Math.PI / 2), scl.set(1, 1, 1)))
+      }
+    })
+    PARTS.forEach((name) => {
+      if (r[name]) r[name].instanceMatrix.needsUpdate = true
+    })
+    if (blobShadows && blobs.current) blobs.current.instanceMatrix.needsUpdate = true
+  }
+
+  // colours once
+  useLayoutEffect(() => {
+    const c = new THREE.Color()
+    people.forEach((p, i) => {
+      const set = (name, hex) => refs.current[name]?.setColorAt(i, c.set(hex))
+      set('legL', p.woman ? p.skin : p.bottom)
+      set('legR', p.woman ? p.skin : p.bottom)
+      set('skirt', p.bottom)
+      set('torso', p.top)
+      set('armL', p.skin)
+      set('armR', p.skin)
+      set('head', p.skin)
+      set('hat', p.hat === 'none' ? '#1c1917' : p.hatColor)
+      set('tray', '#c8a16a')
+      set('load', p.trayColor ?? '#e85d04')
+    })
+    PARTS.forEach((name) => {
+      const m = refs.current[name]
+      if (m?.instanceColor) m.instanceColor.needsUpdate = true
+    })
+    update(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people])
+
+  useFrame((state) => update(state.clock.elapsedTime))
+
+  const n = people.length
+  const mesh = (name, geometry, props = {}) => (
+    <instancedMesh
+      key={name}
+      ref={(m) => (refs.current[name] = m)}
+      args={[undefined, undefined, n]}
+      castShadow={!blobShadows}
+      frustumCulled={false}
+      {...props}
+    >
+      {geometry}
+      <meshStandardMaterial roughness={0.85} />
+    </instancedMesh>
+  )
+
+  return (
+    <group>
+      {mesh('legL', <boxGeometry />)}
+      {mesh('legR', <boxGeometry />)}
+      {mesh('skirt', <cylinderGeometry args={[0.72, 1, 1, 10]} />)}
+      {mesh('torso', <boxGeometry />)}
+      {mesh('armL', <boxGeometry />)}
+      {mesh('armR', <boxGeometry />)}
+      {mesh('head', <sphereGeometry args={[1, 12, 10]} />)}
+      {mesh('hat', <sphereGeometry args={[1, 12, 8]} />)}
+      {mesh('tray', <cylinderGeometry args={[1, 0.9, 1, 14]} />)}
+      {mesh('load', <sphereGeometry args={[1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />)}
+      {blobShadows && (
+        <instancedMesh ref={blobs} args={[undefined, undefined, n]} frustumCulled={false} renderOrder={1}>
+          <planeGeometry args={[0.9, 0.9]} />
+          <meshBasicMaterial map={blob} transparent depthWrite={false} />
+        </instancedMesh>
+      )}
+    </group>
+  )
+}
+
+// One reusable matrix for building a part before it is multiplied by the
+// person's own matrix.
+const scratchPart = new THREE.Matrix4()
+function tmpPart() {
+  return scratchPart.identity()
+}

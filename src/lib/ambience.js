@@ -1,6 +1,7 @@
 // Market sounds made in the browser with the Web Audio API, so there are no
-// audio files to download: a low crowd murmur, distant voices and now and
-// then a talking drum. Browsers only allow sound after a tap, so start() must
+// audio files to download: a low crowd murmur, distant voices, now and then a
+// talking drum, a highlife guitar from the square, a hawker's hand bell and
+// a motorbike horn out on the road. Browsers only allow sound after a tap, so start() must
 // be called from a tap or click.
 
 const PREF_KEY = 'ahiwa.sound'
@@ -48,6 +49,9 @@ class Ambience {
     this.running = true
     this.scheduleVoices()
     this.scheduleDrum()
+    this.timers.push(setTimeout(() => this.scheduleGuitar(), 2500))
+    this.timers.push(setTimeout(() => this.scheduleBell(), 6000 + Math.random() * 6000))
+    this.timers.push(setTimeout(() => this.scheduleHorn(), 9000 + Math.random() * 9000))
     document.addEventListener('visibilitychange', this.onVisibility)
   }
 
@@ -143,6 +147,124 @@ class Ambience {
       t += 0.18 + Math.random() * 0.22
     }
     this.timers.push(setTimeout(() => this.scheduleDrum(), 4000 + Math.random() * 7000))
+  }
+
+  // A plucked string: a short noise burst through a tuned feedback delay
+  // (the Karplus-Strong trick), so it rings and fades like a guitar note.
+  pluck(t, freq, gain) {
+    const ctx = this.ctx
+    const src = ctx.createBufferSource()
+    src.buffer = this.whiteNoise
+    const burst = ctx.createGain()
+    burst.gain.setValueAtTime(gain, t)
+    burst.gain.setValueAtTime(0, t + 1 / freq)
+    const delay = ctx.createDelay(0.05)
+    delay.delayTime.value = 1 / freq
+    const damp = ctx.createBiquadFilter()
+    damp.type = 'lowpass'
+    damp.frequency.value = 2600
+    const feedback = ctx.createGain()
+    feedback.gain.value = 0.975
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(1, t)
+    out.gain.exponentialRampToValueAtTime(0.0005, t + 1.6)
+    src.connect(burst).connect(delay)
+    delay.connect(damp).connect(feedback).connect(delay)
+    damp.connect(out).connect(this.guitarBus)
+    src.start(t, Math.random() * 0.5, 0.05)
+    // let the loop die away, then disconnect it
+    setTimeout(() => {
+      out.disconnect()
+      feedback.disconnect()
+    }, (t - ctx.currentTime + 1.8) * 1000)
+  }
+
+  // A few bars of a bright, highlife-style guitar line from the square.
+  scheduleGuitar() {
+    if (!this.running) return
+    const ctx = this.ctx
+    if (!this.guitarBus) {
+      this.guitarBus = ctx.createGain()
+      this.guitarBus.gain.value = 0.32
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+      if (pan) {
+        pan.pan.value = 0.25
+        this.guitarBus.connect(pan).connect(this.master)
+      } else this.guitarBus.connect(this.master)
+    }
+    // two chords (I and V) in G major, played as rolling arpeggios. Notes stay
+    // at or below about 330 Hz: a feedback delay can't be shorter than ~3 ms.
+    const chords = [
+      [147, 196, 247, 294, 247, 196],
+      [147, 185, 220, 294, 220, 185],
+    ]
+    const beat = 0.19
+    let t = ctx.currentTime + 0.1
+    const bars = 4 + Math.floor(Math.random() * 3)
+    for (let b = 0; b < bars; b++) {
+      const notes = chords[b % 2]
+      notes.forEach((f, i) => {
+        if (Math.random() < 0.12) return // leave a gap now and then
+        this.pluck(t + i * beat, f * (i === 3 && Math.random() < 0.3 ? 1.122 : 1), 0.5)
+      })
+      t += notes.length * beat
+    }
+    this.timers.push(setTimeout(() => this.scheduleGuitar(), (t - ctx.currentTime) * 1000 + 6000 + Math.random() * 9000))
+  }
+
+  // A hawker ringing a small hand bell: a few bright, fading rings.
+  scheduleBell() {
+    if (!this.running) return
+    const ctx = this.ctx
+    let t = ctx.currentTime + 0.05
+    const rings = 3 + Math.floor(Math.random() * 4)
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+    if (pan) {
+      pan.pan.value = Math.random() * 1.4 - 0.7
+      pan.connect(this.master)
+    }
+    for (let i = 0; i < rings; i++) {
+      ;[1, 2.76, 5.4].forEach((ratio, k) => {
+        const osc = ctx.createOscillator()
+        osc.frequency.value = 1240 * ratio
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(0.03 / (k + 1), t + 0.005)
+        g.gain.exponentialRampToValueAtTime(0.0003, t + 0.5)
+        osc.connect(g).connect(pan ?? this.master)
+        osc.start(t)
+        osc.stop(t + 0.55)
+      })
+      t += 0.16 + Math.random() * 0.05
+    }
+    this.timers.push(setTimeout(() => this.scheduleBell(), 12000 + Math.random() * 16000))
+  }
+
+  // A motorbike horn far off on the road: two short beeps.
+  scheduleHorn() {
+    if (!this.running) return
+    const ctx = this.ctx
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 900
+    lp.connect(this.master)
+    let t = ctx.currentTime + 0.05
+    const beeps = 1 + Math.floor(Math.random() * 2)
+    for (let i = 0; i < beeps; i++) {
+      const osc = ctx.createOscillator()
+      osc.type = 'square'
+      osc.frequency.value = 410 + Math.random() * 40
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.018, t + 0.02)
+      g.gain.setValueAtTime(0.018, t + 0.16)
+      g.gain.linearRampToValueAtTime(0, t + 0.2)
+      osc.connect(g).connect(lp)
+      osc.start(t)
+      osc.stop(t + 0.22)
+      t += 0.28
+    }
+    this.timers.push(setTimeout(() => this.scheduleHorn(), 18000 + Math.random() * 25000))
   }
 }
 

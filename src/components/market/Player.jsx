@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, SLOTS } from '../../data/market.js'
+import { HALL, OBSTACLES, SLOTS } from '../../data/market.js'
 
 const SPEED = 4.5 // metres per second
 const EYE = 1.65
@@ -90,13 +90,13 @@ export default function Player({ inputRef, teleport, onMove }) {
     // stay inside the hall
     const hx = HALL.width / 2 - 0.8
     pos.current.x = THREE.MathUtils.clamp(pos.current.x, -hx, hx)
-    pos.current.z = THREE.MathUtils.clamp(pos.current.z, -HALL.length / 2 + 0.8, HALL.entranceZ - 0.6)
+    pos.current.z = THREE.MathUtils.clamp(pos.current.z, HALL.backZ + 0.8, HALL.entranceZ - 0.6)
 
     // stalls are solid: push the shopper out the shortest way
     for (const slot of SLOTS) {
       const side = Math.sign(slot.x)
       const ax = pos.current.x * side // distance from the middle, towards this stall's side
-      const inner = Math.abs(slot.x) - 1.9 // stall front (walkway side)
+      const inner = Math.abs(slot.x) - 2.7 // goods in front of the stall (walkway side)
       const outer = Math.abs(slot.x) + 1.4 // stall back
       const dz = pos.current.z - slot.z
       if (ax <= inner || ax >= outer || Math.abs(dz) >= 2.6) continue
@@ -106,6 +106,16 @@ export default function Player({ inputRef, teleport, onMove }) {
         [2.6 - Math.abs(dz), () => (pos.current.z = slot.z + Math.sign(dz || 1) * 2.6)],
       ].sort((a, b) => a[0] - b[0])
       push[0][1]()
+    }
+
+    // the tree seat, umbrellas and gate pillars are round: push straight out
+    for (const o of OBSTACLES) {
+      const dx = pos.current.x - o.x
+      const dz = pos.current.z - o.z
+      const d = Math.hypot(dx, dz)
+      if (d >= o.r || d === 0) continue
+      pos.current.x = o.x + (dx / d) * o.r
+      pos.current.z = o.z + (dz / d) * o.r
     }
 
     camera.position.copy(pos.current)

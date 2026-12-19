@@ -5,7 +5,7 @@ import { QUALITY } from '../../lib/quality.js'
 import Hall from './Hall.jsx'
 import Stall from './Stall.jsx'
 import Player from './Player.jsx'
-import Crowd from './Crowd.jsx'
+import People from './People.jsx'
 
 const SKY = '#f6dfb8'
 
@@ -31,26 +31,34 @@ export default function MarketScene({ slots, quality = 'high', inputRef, telepor
         onFallback={() => setDpr(1)}
       />
       <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 28, 75]} />
-      <Sky sunPosition={[40, 22, 25]} turbidity={6} rayleigh={1.2} />
-      <hemisphereLight args={['#fff1d6', '#7a4a2a', 0.85]} />
+      <fog attach="fog" args={[SKY, 30, 90]} />
+      {/* late-afternoon sun: warm, low enough for long soft shadows */}
+      <Sky sunPosition={[45, 18, 20]} turbidity={7} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.85} />
+      <hemisphereLight args={['#ffeccc', '#6e3f22', 0.75]} />
+      <ambientLight intensity={0.12} color="#ffe2b8" />
       <directionalLight
-        position={[14, 20, 10]}
-        intensity={1.6}
-        color="#ffe3b0"
+        position={[18, 22, 8]}
+        intensity={1.9}
+        color="#ffd9a0"
         castShadow={q.shadows}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={26}
-        shadow-camera-bottom={-26}
+        shadow-mapSize={[q.shadowMap || 1024, q.shadowMap || 1024]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={36}
+        shadow-camera-bottom={-36}
+        shadow-camera-near={1}
+        shadow-camera-far={100}
       />
+      {/* soft cool light from the other side, so shaded faces aren't black */}
+      <directionalLight position={[-14, 10, -12]} intensity={0.35} color="#bcd4ff" />
 
       <Hall decor={q.decor} />
       {slots.map((slot) => (
         <Stall key={slot.id} slot={slot} highlighted={slot.id === nearestId} onSelect={onSelect} detail={q.decor} />
       ))}
-      <Crowd slots={slots} count={q.crowd} />
+      <People slots={slots} count={q.crowd} blobShadows={!q.shadows} />
       <Player inputRef={inputRef} teleport={teleport} onMove={onMove} />
     </Canvas>
   )
