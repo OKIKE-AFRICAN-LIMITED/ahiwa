@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BILLBOARD_SPOTS } from '../../data/market.js'
 import { billboardTexture } from './textures.js'
@@ -18,7 +19,7 @@ export default function Billboards({ boards }) {
   )
 }
 
-function usePicture(url) {
+function usePicture(url, anisotropy) {
   const [loaded, setLoaded] = useState({ url: '', texture: null })
   useEffect(() => {
     if (!url) return undefined
@@ -29,7 +30,7 @@ function usePicture(url) {
       url,
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace
-        t.anisotropy = 4
+        t.anisotropy = anisotropy
         if (live) setLoaded({ url, texture: t })
         else t.dispose()
       },
@@ -39,13 +40,23 @@ function usePicture(url) {
     return () => {
       live = false
     }
-  }, [url])
+  }, [url, anisotropy])
   return loaded.url === url ? loaded.texture : null
 }
 
 function Billboard({ spot, board }) {
-  const painted = useMemo(() => billboardTexture(board), [board])
-  const picture = usePicture(board.imageUrl)
+  // The sharpest filtering the device offers, so the words stay crisp when the
+  // board is seen at an angle or from far down the street.
+  const anisotropy = useThree((s) => s.gl.capabilities?.getMaxAnisotropy?.() ?? 4)
+  const painted = useMemo(() => {
+    const t = billboardTexture(board)
+    if (t.anisotropy !== anisotropy) {
+      t.anisotropy = anisotropy
+      t.needsUpdate = true
+    }
+    return t
+  }, [board, anisotropy])
+  const picture = usePicture(board.imageUrl, anisotropy)
   const face = picture ?? painted
   const { width, height, y } = spot
   const postX = width / 2 - 0.6
@@ -70,7 +81,7 @@ function Billboard({ spot, board }) {
         <boxGeometry args={[width + 0.24, height + 0.24, 0.14]} />
         <meshStandardMaterial color="#2b2f33" roughness={0.5} metalness={0.4} />
       </mesh>
-      {/* the face, lit a little from within so it reads in the shade */}
+      {/* the face */}
       <mesh
         position={[0, y + height / 2, 0.001]}
         onClick={open}
@@ -82,7 +93,9 @@ function Billboard({ spot, board }) {
         onPointerOut={() => (document.body.style.cursor = '')}
       >
         <planeGeometry args={[width, height]} />
-        <meshStandardMaterial map={face} emissiveMap={face} emissive="#ffffff" emissiveIntensity={0.28} roughness={0.7} />
+        {/* A lit board: it shows its picture at its own colours, day and night,
+            instead of being shaded by the sun and toned down with the scene. */}
+        <meshBasicMaterial map={face} toneMapped={false} />
       </mesh>
       {/* a small catwalk under the board, as on real billboards */}
       <mesh position={[0, y - 0.06, 0.25]}>
