@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import AdminMovedPage from './pages/AdminMovedPage.jsx'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import MarketPage from './pages/MarketPage.jsx'
 import ShopPage from './pages/ShopPage.jsx'
@@ -20,7 +20,6 @@ import {
 import ScrollToTop from './components/ScrollToTop.jsx'
 
 // Only admins open this page, so it loads on its own when needed.
-const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 
 export default function App() {
   return (
@@ -34,14 +33,7 @@ export default function App() {
         <Route path="/sell" element={<SellPage />} />
         <Route path="/sell/shop/:shopId" element={<ManageShopPage />} />
         <Route path="/advertise" element={<AdvertisePage />} />
-        <Route
-          path="/admin"
-          element={
-            <Suspense fallback={<main className="page"><p className="muted">Opening the admin page…</p></main>}>
-              <AdminPage />
-            </Suspense>
-          }
-        />
+        <Route path="/admin" element={<AdminMovedPage />} />
         <Route path="/sell/terms" element={<SellerTermsPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/about" element={<AboutPage />} />

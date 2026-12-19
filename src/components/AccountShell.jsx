@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import Brand from './Brand.jsx'
 import Icon from './Icon.jsx'
+import { ADMIN_APP_URL } from '../lib/adminApp.js'
 import SiteFooter from './SiteFooter.jsx'
 import { getMyShops, getSeller, isAdmin, signOut } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
@@ -67,9 +68,9 @@ export default function AccountShell({ title, hideHeading = false, children }) {
           <Icon name="list" /> Seller terms
         </Link>
         {isAdmin() && (
-          <Link to="/admin" className="shell__link">
-            <Icon name="shield" /> Admin page
-          </Link>
+          <a href={ADMIN_APP_URL} className="shell__link" target="_blank" rel="noopener noreferrer">
+            <Icon name="shield" /> Admin app
+          </a>
         )}
       </nav>
 

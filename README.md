@@ -24,7 +24,7 @@ This repository is the **starter structure**: a working skeleton to build on, no
     ten free stalls (C1 to C5).
   The top bar says where you are.
 - **Billboards**: seven boards on steel posts above the stalls, showing Ahiwa and OKIKE promotions for now. Admins
-  change the words, colour, link or picture, or switch a board off, on the admin page. Tapping a board with a link
+  change the words, colour, link or picture, or switch a board off, in the admin app (ahiwa-admin.vercel.app). Tapping a board with a link
   opens it.
 - **Real surfaces**: weathered planks, rough wood posts, worn counter tops, rusty zinc roofs, red laterite earth,
   paving, plaster and cobbles are public-domain (CC0) photo textures from Poly Haven, in `public/textures` (about

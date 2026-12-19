@@ -6,6 +6,7 @@ import SellerSignUp from '../components/SellerSignUp.jsx'
 import SetPasswordCard from '../components/SetPasswordCard.jsx'
 import { formatPhone, getAuth, getMyShops, getSeller, getSlots, isAdmin, signOut, updateSeller } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
+import { ADMIN_APP_URL } from '../lib/adminApp.js'
 
 // The seller's home: sign up, then see your shops, book a stall and manage products.
 export default function SellPage() {
@@ -73,7 +74,11 @@ export default function SellPage() {
             )}
             {auth.remote && (
               <div className="row">
-                {isAdmin() && <Link to="/admin" className="btn btn--small">Admin page</Link>}
+                {isAdmin() && (
+                  <a href={ADMIN_APP_URL} className="btn btn--small" target="_blank" rel="noopener noreferrer">
+                    Admin app
+                  </a>
+                )}
                 {!auth.needsPassword && !auth.recovery && (
                   <button
                     type="button"
