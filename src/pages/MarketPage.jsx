@@ -95,7 +95,7 @@ export default function MarketPage() {
       </div>
       {nearest.shop ? (
         <button className="btn" onClick={() => openSlot(nearest)}>Enter shop</button>
-      ) : nearest.tier === 'basic' ? (
+      ) : nearest.bookable ? (
         <button className="btn" onClick={() => openSlot(nearest)}>Book it</button>
       ) : null}
     </div>

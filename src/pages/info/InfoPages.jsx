@@ -19,7 +19,7 @@ export function AboutPage() {
       <ul>
         <li>The market is open to browse. The shops you see now are samples that show how a stall works.</li>
         <li>Basic stalls are free while Ahiwa launches. See the <Link to="/sell/terms">seller terms</Link>.</li>
-        <li>Seller accounts are saved on the seller's own phone for now. Proper sign-in comes next.</li>
+        <li>Sellers sign in with their email, so their shop works on any phone.</li>
         <li>Ahiwa does not take payments or deliver goods yet. Buyers and sellers agree on those over WhatsApp.</li>
       </ul>
       <h2>Who runs Ahiwa</h2>
@@ -50,7 +50,8 @@ export function HowItWorksPage() {
       <h2>For sellers</h2>
       <ol>
         <li>
-          <strong>Sign up.</strong> Add your name and the WhatsApp number buyers should reach.
+          <strong>Sign up.</strong> Add your name, the WhatsApp number buyers should reach, and your email. Ahiwa
+          emails you a sign-in link, so there's no password to remember.
         </li>
         <li>
           <strong>Book a stall.</strong> Basic stalls are free during launch. Pick a spot, name your shop and choose
@@ -80,7 +81,7 @@ const FAQS = [
   ['What are sample shops?', 'Shops marked “Sample shop” are examples that show how Ahiwa works. They are not real sellers and you cannot order from them.'],
   ['Does it cost anything to sell?', 'Basic stalls are free during launch. Premium spots by the entrance will be paid. The seller terms page has the details.'],
   ['My phone can’t show the 3D market. Can I still shop?', 'Yes. Open “All shops” for a plain list of every shop and product. It works on any phone.'],
-  ['I’m a seller. What if I change phones or clear my browser?', 'For now your shop is saved on the phone you set it up on, so clearing the browser or changing phones can lose it. Proper accounts with sign-in are being built.'],
+  ['I’m a seller. What if I change phones or clear my browser?', 'Your shop is kept safe online. On a new phone, open Sell here, choose “I already have a seller account” and sign in with the same email.'],
   ['Who can see my shop?', 'Shop names, products, prices and your WhatsApp number are shown publicly so buyers can reach you.'],
 ]
 
@@ -231,8 +232,9 @@ export function PrivacyPage() {
       <h2>What Ahiwa keeps today</h2>
       <ul>
         <li>
-          <strong>Sellers:</strong> your name, WhatsApp number, shop details and product photos. Right now these are
-          saved in your phone's browser, not on an Ahiwa server.
+          <strong>Sellers:</strong> your email (to sign in), name, WhatsApp number, shop details and product photos.
+          These are kept in Ahiwa's online database, run on Supabase, so your shop works on any phone. Your email is
+          not shown to buyers.
         </li>
         <li>
           <strong>Buyers:</strong> nothing. You don't need an account to browse or order.
@@ -250,15 +252,10 @@ export function PrivacyPage() {
       </p>
       <h2>Tracking</h2>
       <p>Ahiwa doesn't use advertising trackers or analytics.</p>
-      <h2>When accounts move online</h2>
-      <p>
-        Seller accounts will move to a secure online database so shops are kept safe across phones. This page will be
-        updated before that happens.
-      </p>
       <h2>Your choices</h2>
       <p>
-        Sellers can edit or remove their products at any time, and clearing the browser removes what is saved on that
-        phone. For other questions, see <Link to="/contact">Contact</Link>.
+        Sellers can edit or remove their products at any time. To close a seller account, see{' '}
+        <Link to="/contact">Contact</Link>.
       </p>
     </InfoLayout>
   )

@@ -10,6 +10,7 @@ import {
   canManage,
   formatPhone,
   formatPrice,
+  getAuth,
   getShop,
   removeProduct,
   updateProduct,
@@ -27,13 +28,29 @@ export default function ManageShopPage() {
   const [editingId, setEditingId] = useState(null)
   const [showDetails, setShowDetails] = useState(false)
   const [saved, setSaved] = useState('')
+  const [removing, setRemoving] = useState(null)
+  const [actionError, setActionError] = useState('')
+  const auth = getAuth()
+
+  if (!auth.ready) {
+    return (
+      <main className="page">
+        <Brand />
+        <p className="muted">Opening your shop…</p>
+      </main>
+    )
+  }
 
   if (!shop || !canManage(shop)) {
     return (
       <main className="page">
         <Brand />
         <h1>You can’t manage this shop</h1>
-        <p className="muted">Only the seller who booked a stall can change it, from the same phone or computer.</p>
+        <p className="muted">
+          {auth.remote
+            ? 'Only the seller who booked a stall can change it. Sign in with the email you used to book it.'
+            : 'Only the seller who booked a stall can change it, from the same phone or computer.'}
+        </p>
         <Link to="/sell" className="btn">Go to your seller page</Link>
         <SiteFooter />
     </main>
@@ -78,8 +95,8 @@ export default function ManageShopPage() {
       <h2>Add a product</h2>
       <section className="card">
         <ProductForm
-          onSubmit={(form) => {
-            addProduct(shop.id, form)
+          onSubmit={async (form) => {
+            await addProduct(shop.id, form)
             flash('Product added. It’s in your shop now.')
           }}
         />
@@ -87,6 +104,7 @@ export default function ManageShopPage() {
 
       <h2>Your products ({shop.products.length})</h2>
       {shop.products.length === 0 && <p className="muted">No products yet. Add your first one above.</p>}
+      {actionError && <p className="error">{actionError}</p>}
       <ul className="manage-list">
         {shop.products.map((p) => (
           <li key={p.id} className="card">
@@ -95,8 +113,8 @@ export default function ManageShopPage() {
                 initial={p}
                 submitLabel="Save changes"
                 onCancel={() => setEditingId(null)}
-                onSubmit={(form) => {
-                  updateProduct(shop.id, p.id, form)
+                onSubmit={async (form) => {
+                  await updateProduct(shop.id, p.id, form)
                   setEditingId(null)
                   flash('Product saved.')
                 }}
@@ -119,14 +137,22 @@ export default function ManageShopPage() {
                   <button
                     type="button"
                     className="btn btn--ghost btn--small btn--danger"
-                    onClick={() => {
-                      if (window.confirm(`Remove "${p.name}" from your shop?`)) {
-                        removeProduct(shop.id, p.id)
+                    disabled={removing === p.id}
+                    onClick={async () => {
+                      if (!window.confirm(`Remove "${p.name}" from your shop?`)) return
+                      setActionError('')
+                      setRemoving(p.id)
+                      try {
+                        await removeProduct(shop.id, p.id)
                         flash('Product removed.')
+                      } catch (err) {
+                        setActionError(err.message)
+                      } finally {
+                        setRemoving(null)
                       }
                     }}
                   >
-                    Remove
+                    {removing === p.id ? 'Removing…' : 'Remove'}
                   </button>
                 </div>
               </div>
@@ -154,13 +180,17 @@ function ShopDetails({ shop, onSaved }) {
   })
   const [error, setError] = useState('')
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
     e.preventDefault()
+    setBusy(true)
     try {
-      updateShop(shop.id, form)
+      await updateShop(shop.id, form)
       onSaved()
     } catch (err) {
       setError(err.message)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -201,7 +231,7 @@ function ShopDetails({ shop, onSaved }) {
         </div>
       </fieldset>
       {error && <p className="error">{error}</p>}
-      <button className="btn" type="submit">Save shop details</button>
+      <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save shop details'}</button>
     </form>
   )
 }

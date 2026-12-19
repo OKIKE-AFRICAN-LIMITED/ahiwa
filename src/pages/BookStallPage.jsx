@@ -5,7 +5,7 @@ import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
 import { CATEGORIES, SHOP_COLORS } from '../data/market.js'
-import { bookStall, formatPhone, getSeller, getSlots } from '../lib/store.js'
+import { bookStall, formatPhone, getAuth, getSeller, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 export default function BookStallPage() {
@@ -15,10 +15,11 @@ export default function BookStallPage() {
   const [params] = useSearchParams()
   const seller = getSeller()
   const slots = getSlots()
-  const firstFree = slots.find((s) => !s.shop && s.tier === 'basic')
+  const auth = getAuth()
+  const firstFree = slots.find((s) => !s.shop && s.bookable)
   const asked = slots.find((s) => s.id === params.get('slot'))
   const [form, setForm] = useState({
-    slotId: asked && !asked.shop && asked.tier === 'basic' ? asked.id : firstFree?.id ?? '',
+    slotId: asked && !asked.shop && asked.bookable ? asked.id : firstFree?.id ?? '',
     name: '',
     category: CATEGORIES[0],
     tagline: '',
@@ -26,16 +27,26 @@ export default function BookStallPage() {
     whatsapp: '',
   })
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
-  const submit = (e) => {
+  // If the picked stall was taken meanwhile (the market loads from the
+  // database a moment after the page opens), move to the first free one.
+  const picked = slots.find((s) => s.id === form.slotId)
+  const pickedOk = picked && !picked.shop && picked.bookable
+  const slotId = pickedOk ? form.slotId : (firstFree?.id ?? '')
+
+  const submit = async (e) => {
     e.preventDefault()
     setError('')
+    setBusy(true)
     try {
-      const shop = bookStall(form)
+      const shop = await bookStall({ ...form, slotId })
       navigate(`/sell/shop/${shop.id}?new=1`)
     } catch (err) {
       setError(err.message)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -58,13 +69,13 @@ export default function BookStallPage() {
           <h2>Pick a spot</h2>
           <ul className="slots">
             {slots.map((slot) => {
-              const disabled = !!slot.shop || slot.tier !== 'basic'
+              const disabled = !!slot.shop || !slot.bookable
               return (
                 <li key={slot.id}>
                   <button
                     type="button"
                     disabled={disabled}
-                    className={`slot ${form.slotId === slot.id ? 'slot--picked' : ''} slot--${slot.tier}`}
+                    className={`slot ${slotId === slot.id ? 'slot--picked' : ''} slot--${slot.tier}`}
                     onClick={() => setForm({ ...form, slotId: slot.id })}
                   >
                     <strong>{slot.id}</strong>
@@ -119,12 +130,14 @@ export default function BookStallPage() {
                 </div>
               </fieldset>
               {error && <p className="error">{error}</p>}
-              <button className="btn" type="submit" disabled={!form.slotId}>
-                Book stall {form.slotId}
+              <button className="btn" type="submit" disabled={!slotId || busy}>
+                {busy ? 'Booking…' : `Book stall ${slotId}`}
               </button>
-              <p className="muted small">
-                For now, bookings are saved on this device only. A shared market database comes next.
-              </p>
+              {!auth.remote && (
+                <p className="muted small">
+                  Ahiwa can’t reach the market database right now, so this booking is saved on this device only.
+                </p>
+              )}
             </form>
           ) : (
             <p>All free stalls are taken right now.</p>

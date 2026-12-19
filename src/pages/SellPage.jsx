@@ -4,7 +4,7 @@ import Brand from '../components/Brand.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
-import { formatPhone, getMyShops, getSeller, getSlots, updateSeller } from '../lib/store.js'
+import { formatPhone, getAuth, getMyShops, getSeller, getSlots, signOut, updateSeller } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 // The seller's home: sign up, then see your shops, book a stall and manage products.
@@ -13,7 +13,8 @@ export default function SellPage() {
   useMarket()
   const seller = getSeller()
   const shops = getMyShops()
-  const freeStalls = getSlots().filter((s) => !s.shop && s.tier === 'basic').length
+  const auth = getAuth()
+  const freeStalls = getSlots().filter((s) => !s.shop && s.bookable).length
   const [editing, setEditing] = useState(false)
 
   return (
@@ -38,12 +39,18 @@ export default function SellPage() {
               <div>
                 <strong>{seller.name}</strong>
                 <p className="muted small">WhatsApp {formatPhone(seller.phone)}</p>
+                {auth.remote && seller.email && <p className="muted small">Signed in as {seller.email}</p>}
               </div>
               <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(!editing)}>
                 {editing ? 'Close' : 'Edit details'}
               </button>
             </div>
-            {editing && <SellerDetails seller={seller} onSaved={() => setEditing(false)} />}
+            {editing && <SellerDetails seller={seller} remote={auth.remote} onSaved={() => setEditing(false)} />}
+            {auth.remote && (
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => signOut()}>
+                Sign out
+              </button>
+            )}
           </section>
 
           <h2>Your shops</h2>
@@ -80,17 +87,21 @@ export default function SellPage() {
   )
 }
 
-function SellerDetails({ seller, onSaved }) {
+function SellerDetails({ seller, remote, onSaved }) {
   const [form, setForm] = useState({ name: seller.name, phone: formatPhone(seller.phone), email: seller.email })
   const [error, setError] = useState('')
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
     e.preventDefault()
+    setBusy(true)
     try {
-      updateSeller(form)
+      await updateSeller(remote ? { name: form.name, phone: form.phone } : form)
       onSaved()
     } catch (err) {
       setError(err.message)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -103,12 +114,14 @@ function SellerDetails({ seller, onSaved }) {
         WhatsApp number
         <input required type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} />
       </label>
-      <label>
-        Email <span className="muted">(optional)</span>
-        <input type="email" maxLength={80} value={form.email} onChange={set('email')} />
-      </label>
+      {!remote && (
+        <label>
+          Email <span className="muted">(optional)</span>
+          <input type="email" maxLength={80} value={form.email} onChange={set('email')} />
+        </label>
+      )}
       {error && <p className="error">{error}</p>}
-      <button className="btn" type="submit">Save</button>
+      <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
   )
 }

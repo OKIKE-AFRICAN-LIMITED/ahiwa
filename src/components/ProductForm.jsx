@@ -29,14 +29,18 @@ export default function ProductForm({ initial, submitLabel = 'Add product', onSu
     }
   }
 
-  const submit = (e) => {
+  const [saving, setSaving] = useState(false)
+  const submit = async (e) => {
     e.preventDefault()
     setError('')
+    setSaving(true)
     try {
-      onSubmit(form)
+      await onSubmit(form)
       if (!initial) setForm({ name: '', price: '', description: '', image: '' })
     } catch (err) {
       setError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -74,7 +78,7 @@ export default function ProductForm({ initial, submitLabel = 'Add product', onSu
       </label>
       {error && <p className="error">{error}</p>}
       <div className="row">
-        <button className="btn" type="submit" disabled={busy}>{submitLabel}</button>
+        <button className="btn" type="submit" disabled={busy || saving}>{saving ? 'Saving…' : submitLabel}</button>
         {onCancel && (
           <button type="button" className="btn btn--ghost" onClick={onCancel}>Cancel</button>
         )}

@@ -1,22 +1,29 @@
 // The market's data layer.
 //
-// Everything is saved in the browser (localStorage) for now, so Ahiwa runs
-// with no server, no accounts and no cost. Every page and the 3D scene talk
-// to the market only through the functions in this file, so moving to a real
-// backend later (for example a free Supabase project, see supabase/migrations/20261218153000_init.sql)
-// means rewriting this file, not the pages.
+// With the shared database (Supabase, see src/lib/backend.js) the market's
+// stalls, shops and products come from there, and sellers sign in with their
+// email so their shop shows for everyone, on any phone. If the database can't
+// be reached, the market falls back to the sample shops plus anything saved
+// on this device, so the site still works.
 //
-// Shapes (they match the tables in supabase/migrations/20261218153000_init.sql):
-//   seller  { id, name, phone, email, createdAt }
-//   shop    { id, sellerId, slotId, name, owner, category, color, tagline,
-//             whatsapp, currency, products: [product], createdAt }
-//   product { id, name, price, description, image }
+// Every page and the 3D scene talk to the market only through this file.
+// Reads are instant (from memory); changes return a promise.
+//
+// Shapes:
+//   seller  { id, name, phone, email }
+//   shop    { id, ownerId, slotId, name, owner, category, color, tagline,
+//             whatsapp, currency, sample, products: [product] }
+//   product { id, name, price, description, image, imagePath }
 
 import { SEED_SHOPS, SLOTS } from '../data/market.js'
+import { HAS_BACKEND, PHOTO_BUCKET, loadClient } from './backend.js'
+
+let supabase = null // set once the database library has loaded
 
 const SELLER_KEY = 'ahiwa.seller.v1'
 const SHOPS_KEY = 'ahiwa.shops.v2'
 const LEGACY_KEY = 'ahiwa.bookings.v1' // the first starter saved bookings here
+const PENDING_KEY = 'ahiwa.pendingSeller.v1' // name and number typed before the sign-in email
 
 // ---------- change notifications (used by useMarket in useMarket.js) ----------
 
@@ -44,7 +51,7 @@ if (typeof window !== 'undefined') {
   })
 }
 
-// ---------- low-level storage ----------
+// ---------- low-level storage on this device ----------
 
 function read(key, fallback) {
   try {
@@ -55,16 +62,17 @@ function read(key, fallback) {
   }
 }
 
-function write(key, value) {
+function write(key, value, notify = true) {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    if (value == null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
   } catch (err) {
     if (err?.name === 'QuotaExceededError' || err?.code === 22) {
       throw new Error('This phone is out of space for Ahiwa. Try a smaller photo or remove an old product.')
     }
     throw err
   }
-  changed()
+  if (notify) changed()
 }
 
 function readOwnShops() {
@@ -91,13 +99,253 @@ function slugify(text) {
     .slice(0, 40)
 }
 
+// ---------- the shared database ----------
+
+// remote: 'loading' until the first read, then 'on'; 'off' when there is no
+// database or it couldn't be reached.
+const db = {
+  status: HAS_BACKEND ? 'loading' : 'off',
+  stalls: new Map(), // id -> { tier, bookable }
+  shops: [],
+  session: null,
+  profile: null,
+  error: '',
+}
+
+function remote() {
+  return db.status === 'on'
+}
+
+export function getBackendStatus() {
+  return db.status
+}
+
+function photoUrl(path) {
+  if (!path) return ''
+  return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl
+}
+
+function mapShop(row) {
+  const products = [...(row.products ?? [])]
+    .filter((p) => p.is_available !== false)
+    .sort((a, b) => a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at)))
+    .map((p) => {
+      const img = [...(p.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]
+      return {
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        description: p.description ?? '',
+        image: img ? photoUrl(img.storage_path) : '',
+        imagePath: img?.storage_path ?? '',
+      }
+    })
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    slotId: row.stall_id,
+    name: row.name,
+    owner: row.owner_name,
+    category: row.category,
+    color: row.color,
+    tagline: row.tagline ?? '',
+    whatsapp: row.whatsapp ?? '',
+    currency: row.currency ?? 'NGN',
+    sample: row.is_sample,
+    products,
+  }
+}
+
+async function loadMarket() {
+  const [stalls, shops] = await Promise.all([
+    supabase.from('stalls').select('id, tier, is_bookable'),
+    supabase
+      .from('shops')
+      .select(
+        'id, owner_id, owner_name, stall_id, name, category, color, tagline, whatsapp, currency, is_sample, status, ' +
+          'products(id, name, price, description, is_available, sort_order, created_at, product_images(storage_path, sort_order))',
+      )
+      .order('created_at'),
+  ])
+  if (stalls.error) throw stalls.error
+  if (shops.error) throw shops.error
+  db.stalls = new Map(stalls.data.map((s) => [s.id, { tier: s.tier, bookable: s.is_bookable }]))
+  db.shops = shops.data.filter((s) => s.status === 'active' || s.owner_id === db.session?.user?.id).map(mapShop)
+}
+
+async function loadProfile() {
+  const uid = db.session?.user?.id
+  if (!uid) {
+    db.profile = null
+    return
+  }
+  const { data, error } = await supabase.from('profiles').select('id, display_name, phone, role').eq('id', uid).maybeSingle()
+  if (error) throw error
+  db.profile = data
+  // Finish a sign-up started before the sign-in email: save the name and number.
+  const pending = read(PENDING_KEY, null)
+  if (pending && (!data || data.role === 'shopper')) {
+    const { error: err } = await supabase.rpc('become_seller', { p_name: pending.name, p_phone: pending.phone })
+    if (!err) {
+      write(PENDING_KEY, null, false)
+      const again = await supabase.from('profiles').select('id, display_name, phone, role').eq('id', uid).maybeSingle()
+      db.profile = again.data
+    } else {
+      db.error = friendly(err)
+    }
+  } else if (pending) {
+    write(PENDING_KEY, null, false)
+  }
+}
+
+let started = false
+export function startBackend() {
+  if (started || !HAS_BACKEND) return
+  started = true
+  connect()
+}
+
+async function connect() {
+  try {
+    supabase = await loadClient()
+  } catch (err) {
+    console.warn('Ahiwa: the market database could not be loaded, showing samples only.', err)
+    db.status = 'off'
+    changed()
+    return
+  }
+  supabase.auth.onAuthStateChange((event, session) => {
+    const before = db.session?.user?.id
+    db.session = session
+    if (event === 'INITIAL_SESSION') return // handled below
+    if (session?.user?.id !== before) {
+      // run outside the auth callback, as Supabase recommends
+      setTimeout(() => {
+        loadProfile()
+          .catch((err) => (db.error = friendly(err)))
+          .then(loadMarket)
+          .catch(() => {})
+          .finally(changed)
+      }, 0)
+    } else changed()
+  })
+  try {
+    const { data } = await supabase.auth.getSession()
+    db.session = data.session
+    await loadMarket()
+    db.status = 'on'
+    await loadProfile().catch((err) => (db.error = friendly(err)))
+  } catch (err) {
+    console.warn('Ahiwa: the market database could not be reached, showing samples only.', err)
+    db.status = 'off'
+  }
+  changed()
+}
+
+async function refresh() {
+  await loadMarket()
+  changed()
+}
+
+// Turns database errors into sentences a seller can act on.
+function friendly(err) {
+  const msg = err?.message ?? String(err)
+  if (/rate limit|too many/i.test(msg)) return 'Too many sign-in emails were sent just now. Please wait a few minutes and try again.'
+  if (/Token has expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'That code didn’t work. It may have expired, so ask for a new email.'
+  if (/fetch|network/i.test(msg)) return 'Ahiwa couldn’t reach the market just now. Check your connection and try again.'
+  if (/violates check constraint.*phone|whatsapp/i.test(msg)) return 'That WhatsApp number doesn’t look right.'
+  if (/row-level security|permission denied/i.test(msg)) return 'You can only change your own shop. Try signing in again.'
+  return msg.replace(/^.*?exception:\s*/i, '')
+}
+
+function fail(err) {
+  throw new Error(friendly(err))
+}
+
+// ---------- sign-in (shared database only) ----------
+
+// What the pages need to know about who is using the site.
+export function getAuth() {
+  return {
+    remote: db.status !== 'off',
+    ready: db.status !== 'loading',
+    signedIn: !!db.session,
+    email: db.session?.user?.email ?? '',
+    error: db.error,
+  }
+}
+
+export function clearAuthError() {
+  db.error = ''
+  changed()
+}
+
+// Step one of signing up or in: email a sign-in link (and code) to the seller.
+// For a new seller, their name and WhatsApp number are kept until they're back.
+export async function sendSignInEmail({ email, name, phone, newSeller }) {
+  const cleanEmail = (email ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error('Please add a working email address.')
+  if (newSeller) {
+    const cleanName = (name ?? '').trim()
+    if (!cleanName) throw new Error('Please add your name.')
+    const whatsapp = normalizePhone(phone)
+    if (!whatsapp) throw new Error('Please add a WhatsApp number buyers can reach, for example 0803 123 4567.')
+    write(PENDING_KEY, { name: cleanName.slice(0, 40), phone: whatsapp }, false)
+  }
+  const { error } = await supabase.auth.signInWithOtp({
+    email: cleanEmail,
+    options: {
+      emailRedirectTo: `${window.location.origin}/sell`,
+      shouldCreateUser: !!newSeller,
+      data: newSeller ? { name: (name ?? '').trim() } : undefined,
+    },
+  })
+  if (error) {
+    if (/signups not allowed|not found/i.test(error.message)) {
+      throw new Error('There’s no seller account with that email yet. Sign up instead.')
+    }
+    fail(error)
+  }
+}
+
+// Step two, for emails that include a 6-digit code: type it instead of opening the link.
+export async function verifySignInCode(email, code) {
+  const token = String(code ?? '').replace(/\D/g, '')
+  if (token.length < 6) throw new Error('Type the code from the email.')
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' })
+  if (error) fail(error)
+}
+
+export async function signOut() {
+  if (supabase) await supabase.auth.signOut()
+  db.session = null
+  db.profile = null
+  changed()
+}
+
 // ---------- sellers ----------
 
 export function getSeller() {
-  return read(SELLER_KEY, null)
+  if (db.status === 'off') return read(SELLER_KEY, null)
+  const p = db.profile
+  if (!db.session || !p || (p.role !== 'seller' && p.role !== 'admin')) return null
+  return { id: p.id, name: p.display_name, phone: p.phone ?? '', email: db.session.user.email ?? '' }
 }
 
-export function signUpSeller({ name, phone, email }) {
+// Signed in but not yet a seller: save the name and number.
+export async function becomeSeller({ name, phone }) {
+  const cleanName = (name ?? '').trim()
+  if (!cleanName) throw new Error('Please add your name.')
+  const whatsapp = normalizePhone(phone)
+  if (!whatsapp) throw new Error('Please add a WhatsApp number buyers can reach, for example 0803 123 4567.')
+  const { error } = await supabase.rpc('become_seller', { p_name: cleanName.slice(0, 40), p_phone: whatsapp })
+  if (error) fail(error)
+  await loadProfile()
+  changed()
+}
+
+// This-device sign-up, used only when the database can't be reached.
+export async function signUpSeller({ name, phone, email }) {
   const cleanName = (name ?? '').trim()
   if (!cleanName) throw new Error('Please add your name.')
   const whatsapp = normalizePhone(phone)
@@ -113,8 +361,13 @@ export function signUpSeller({ name, phone, email }) {
   return seller
 }
 
-export function updateSeller(patch) {
-  const seller = getSeller()
+export async function updateSeller(patch) {
+  if (remote()) {
+    const seller = getSeller()
+    if (!seller) throw new Error('Please sign in first.')
+    return becomeSeller({ name: patch.name ?? seller.name, phone: patch.phone ?? seller.phone })
+  }
+  const seller = read(SELLER_KEY, null)
   if (!seller) throw new Error('Sign up as a seller first.')
   const next = { ...seller }
   if (patch.name !== undefined) {
@@ -134,7 +387,11 @@ export function updateSeller(patch) {
 // ---------- shops and stalls ----------
 
 export function getShops() {
-  return [...SEED_SHOPS.map((s) => ({ ...s, sample: true })), ...readOwnShops()]
+  if (remote()) return db.shops
+  // Before the database answers (and if it never does): the samples, plus
+  // shops saved on this device when there is no database.
+  const own = db.status === 'off' ? readOwnShops() : []
+  return [...SEED_SHOPS.map((s) => ({ ...s, sample: true })), ...own]
 }
 
 export function getShop(shopId) {
@@ -143,16 +400,26 @@ export function getShop(shopId) {
 
 export function getSlots() {
   const shops = getShops()
-  return SLOTS.map((slot) => ({
-    ...slot,
-    shop: shops.find((s) => s.slotId === slot.id) ?? null,
-  }))
+  return SLOTS.map((slot) => {
+    const row = db.stalls.get(slot.id)
+    const tier = row?.tier ?? slot.tier
+    return {
+      ...slot,
+      tier,
+      bookable: row ? row.bookable && tier === 'basic' : tier === 'basic',
+      shop: shops.find((s) => s.slotId === slot.id) ?? null,
+    }
+  })
 }
 
-// Shops this device's seller can manage (stalls booked before seller sign-up count too).
+// Shops the signed-in seller (or this device's seller) can manage.
 export function getMyShops() {
-  const seller = getSeller()
-  if (!seller) return []
+  if (remote()) {
+    const uid = db.session?.user?.id
+    return uid ? db.shops.filter((s) => s.ownerId === uid) : []
+  }
+  const seller = read(SELLER_KEY, null)
+  if (!seller || db.status !== 'off') return []
   return readOwnShops().filter((s) => s.sellerId === seller.id || s.sellerId == null)
 }
 
@@ -161,24 +428,40 @@ export function canManage(shop) {
   return getMyShops().some((s) => s.id === shop.id)
 }
 
-// Books a free basic stall for the signed-up seller. Premium (paid) stalls are not bookable yet.
-export function bookStall({ slotId, name, category, tagline, color, whatsapp }) {
+// Books a free basic stall for the signed-in seller. Premium (paid) stalls are not bookable yet.
+export async function bookStall({ slotId, name, category, tagline, color, whatsapp }) {
   const seller = getSeller()
   if (!seller) throw new Error('Sign up as a seller first.')
   const slot = getSlots().find((s) => s.id === slotId)
   if (!slot) throw new Error('That stall does not exist.')
   if (slot.shop) throw new Error('That stall has just been taken. Pick another one.')
-  if (slot.tier !== 'basic') throw new Error('Premium stalls open later.')
+  if (!slot.bookable) throw new Error('Premium stalls open later.')
   const cleanName = (name ?? '').trim()
   if (!cleanName) throw new Error('Please name your shop.')
   const phone = (whatsapp ?? '').trim() ? normalizePhone(whatsapp) : seller.phone
   if (!phone) throw new Error('That WhatsApp number doesn’t look right.')
 
+  if (remote()) {
+    const { data, error } = await supabase.rpc('book_stall', {
+      p_stall_id: slotId,
+      p_name: cleanName.slice(0, 40),
+      p_category: category,
+      p_color: color,
+      p_tagline: (tagline ?? '').trim().slice(0, 80),
+      p_whatsapp: phone,
+    })
+    if (error) {
+      await refresh().catch(() => {})
+      fail(error)
+    }
+    await refresh()
+    return getShop(data) ?? { id: data }
+  }
+
   const base = slugify(cleanName) || 'shop'
   const taken = new Set(getShops().map((s) => s.id))
   let id = base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
-
   const shop = {
     id,
     sellerId: seller.id,
@@ -198,7 +481,7 @@ export function bookStall({ slotId, name, category, tagline, color, whatsapp }) 
 }
 
 function editOwnShop(shopId, fn) {
-  const seller = getSeller()
+  const seller = read(SELLER_KEY, null)
   if (!seller) throw new Error('Sign up as a seller first.')
   const list = readOwnShops()
   const i = list.findIndex((s) => s.id === shopId)
@@ -211,23 +494,34 @@ function editOwnShop(shopId, fn) {
   return next
 }
 
-export function updateShop(shopId, patch) {
-  return editOwnShop(shopId, (shop) => {
-    const next = { ...shop }
-    if (patch.name !== undefined) {
-      if (!patch.name.trim()) throw new Error('Please name your shop.')
-      next.name = patch.name.trim().slice(0, 40)
-    }
-    if (patch.tagline !== undefined) next.tagline = patch.tagline.trim().slice(0, 80)
-    if (patch.category !== undefined) next.category = patch.category
-    if (patch.color !== undefined) next.color = patch.color
-    if (patch.whatsapp !== undefined) {
-      const phone = patch.whatsapp.trim() ? normalizePhone(patch.whatsapp) : ''
-      if (patch.whatsapp.trim() && !phone) throw new Error('That WhatsApp number doesn’t look right.')
-      next.whatsapp = phone
-    }
-    return next
-  })
+function cleanShopPatch(patch) {
+  const next = {}
+  if (patch.name !== undefined) {
+    if (!patch.name.trim()) throw new Error('Please name your shop.')
+    next.name = patch.name.trim().slice(0, 40)
+  }
+  if (patch.tagline !== undefined) next.tagline = patch.tagline.trim().slice(0, 80)
+  if (patch.category !== undefined) next.category = patch.category
+  if (patch.color !== undefined) next.color = patch.color
+  if (patch.whatsapp !== undefined) {
+    const phone = patch.whatsapp.trim() ? normalizePhone(patch.whatsapp) : ''
+    if (patch.whatsapp.trim() && !phone) throw new Error('That WhatsApp number doesn’t look right.')
+    next.whatsapp = phone
+  }
+  return next
+}
+
+export async function updateShop(shopId, patch) {
+  const clean = cleanShopPatch(patch)
+  if (remote()) {
+    const row = { ...clean }
+    if ('whatsapp' in row) row.whatsapp = row.whatsapp || null
+    const { error } = await supabase.from('shops').update(row).eq('id', shopId)
+    if (error) fail(error)
+    await refresh()
+    return getShop(shopId)
+  }
+  return editOwnShop(shopId, (shop) => ({ ...shop, ...clean }))
 }
 
 function cleanProduct(input) {
@@ -243,13 +537,73 @@ function cleanProduct(input) {
   }
 }
 
-export function addProduct(shopId, input) {
-  const product = { id: newId('p'), ...cleanProduct(input) }
+// Uploads a photo (a data: URL made by image.js) into the seller's own folder.
+async function uploadPhoto(productId, dataUrl) {
+  const uid = db.session?.user?.id
+  if (!uid) throw new Error('Please sign in again.')
+  const blob = await (await fetch(dataUrl)).blob()
+  const path = `${uid}/${productId}-${Date.now().toString(36)}.jpg`
+  const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (up.error) fail(up.error)
+  const { error } = await supabase.from('product_images').insert({ product_id: productId, storage_path: path, sort_order: 0 })
+  if (error) {
+    await supabase.storage.from(PHOTO_BUCKET).remove([path])
+    fail(error)
+  }
+}
+
+async function removePhotos(productId) {
+  const { data } = await supabase.from('product_images').select('id, storage_path').eq('product_id', productId)
+  if (!data?.length) return
+  await supabase.from('product_images').delete().eq('product_id', productId)
+  await supabase.storage.from(PHOTO_BUCKET).remove(data.map((r) => r.storage_path))
+}
+
+function findProduct(shopId, productId) {
+  return getShop(shopId)?.products.find((p) => p.id === productId) ?? null
+}
+
+export async function addProduct(shopId, input) {
+  const clean = cleanProduct(input)
+  if (remote()) {
+    const count = getShop(shopId)?.products.length ?? 0
+    const { data, error } = await supabase
+      .from('products')
+      .insert({ shop_id: shopId, name: clean.name, price: clean.price, description: clean.description, sort_order: count })
+      .select('id')
+      .single()
+    if (error) fail(error)
+    try {
+      if (clean.image) await uploadPhoto(data.id, clean.image)
+    } finally {
+      await refresh()
+    }
+    return findProduct(shopId, data.id)
+  }
+  const product = { id: newId('p'), ...clean }
   editOwnShop(shopId, (shop) => ({ ...shop, products: [...shop.products, product] }))
   return product
 }
 
-export function updateProduct(shopId, productId, input) {
+export async function updateProduct(shopId, productId, input) {
+  if (remote()) {
+    const before = findProduct(shopId, productId)
+    const clean = cleanProduct({ ...before, ...input })
+    const { error } = await supabase
+      .from('products')
+      .update({ name: clean.name, price: clean.price, description: clean.description })
+      .eq('id', productId)
+    if (error) fail(error)
+    try {
+      if (clean.image !== (before?.image ?? '')) {
+        await removePhotos(productId)
+        if (clean.image) await uploadPhoto(productId, clean.image)
+      }
+    } finally {
+      await refresh()
+    }
+    return findProduct(shopId, productId)
+  }
   let updated = null
   editOwnShop(shopId, (shop) => ({
     ...shop,
@@ -262,7 +616,14 @@ export function updateProduct(shopId, productId, input) {
   return updated
 }
 
-export function removeProduct(shopId, productId) {
+export async function removeProduct(shopId, productId) {
+  if (remote()) {
+    await removePhotos(productId)
+    const { error } = await supabase.from('products').delete().eq('id', productId)
+    if (error) fail(error)
+    await refresh()
+    return
+  }
   editOwnShop(shopId, (shop) => ({ ...shop, products: shop.products.filter((p) => p.id !== productId) }))
 }
 

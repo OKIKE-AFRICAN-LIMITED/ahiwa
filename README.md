@@ -59,8 +59,27 @@ Edit `src/data/site.js`. Anything left empty shows as "to be announced" on the s
   new section fee, commission, and how many days' notice sellers get before prices change. Pay-ahead discounts
   (6 and 12 months) are set to 10% and 20% as placeholders.
 
-Sellers, shops and products are saved only in the browser for now (localStorage), so Ahiwa runs with no server,
-no accounts and no cost. `supabase/migrations/20261218153000_init.sql` sets up the shared database that replaces it (see `supabase/README.md`).
+Stalls, shops and products come from the shared Supabase database (`src/lib/backend.js`, tables in
+`supabase/migrations/20261218153000_init.sql`). Sellers sign in with an emailed link (or code), so their shop shows
+for everyone and works on any phone; product photos go to the `product-images` storage bucket. If the database can't
+be reached, the site falls back to the sample shops and saves new sellers on that device only.
+
+The database address and publishable key are public by design (the database's row level security decides who can
+change what). `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` override them; `VITE_SUPABASE_URL=off` runs
+without the database. Never put the secret (service role) key in a `VITE_` setting.
+
+### Supabase settings for email sign-in
+
+In the Supabase dashboard for the Ahiwa project:
+
+1. **Authentication → URL Configuration → Site URL:** `https://ahiwa-murex.vercel.app`
+2. **Redirect URLs:** add `https://ahiwa-murex.vercel.app/**` and `https://*-okike-s-projects.vercel.app/**`
+   (Vercel previews). Add a custom domain here too when there is one.
+3. **Authentication → Emails → Magic Link** template: add the line `Your code: {{ .Token }}` so sellers can type the
+   code instead of opening the link.
+4. **Custom SMTP (recommended before launch):** Supabase's built-in email only sends a few emails an hour. Under
+   Authentication → Emails → SMTP Settings, add a mail account (for example a Zoho Mail address) so every seller gets
+   their email.
 
 ## Stack (all free)
 

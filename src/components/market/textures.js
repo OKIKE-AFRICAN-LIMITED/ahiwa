@@ -495,6 +495,7 @@ export function productCardTexture(product, priceLabel, color, size = 256) {
       draw(ctx, tex.image.width)
       tex.needsUpdate = true
     }
+    if (/^https?:/.test(image)) img.crossOrigin = 'anonymous' // photos from the database's storage
     img.src = image
   }
   return tex
