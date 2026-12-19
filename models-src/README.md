@@ -10,6 +10,7 @@ Python module (`pip install bpy`), no hand editing:
     python showcase2.py    # a picture of a street with stalls, verges and lamps
     python people.py       # people.glb: body parts for the crowd, each in a unit box
     python showcase3.py    # a picture of a few people posed as the site poses them
+    python goods.py        # goods.glb (fabric, shirts, baskets, bottles, carvings, pictures, phones, radios, jars, books, pots, mats, crates) and a picture
 
 They write to `out/` beside the scripts (change the paths at the top if needed).
 Each model keeps a material name per part (stone, water, water_fall,

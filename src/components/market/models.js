@@ -12,6 +12,7 @@ export const MODELS = {
   paperLantern: '/models/paper-lantern.glb',
   stallFrame: '/models/stall-frame.glb',
   people: '/models/people.glb',
+  goods: '/models/goods.glb',
 }
 
 // A model's meshes as plain geometries, keyed by the name of the material each
@@ -34,6 +35,18 @@ export function useModelParts(url, turn = 0) {
     })
     return byMaterial
   }, [scene, turn])
+}
+
+// The same, grouped by Blender object instead: { objectName: [{ material, geometry }] }.
+export function useModelObjects(url) {
+  const parts = useModelParts(url)
+  return useMemo(() => {
+    const out = {}
+    for (const [material, list] of Object.entries(parts)) {
+      for (const p of list) (out[p.object] ??= []).push({ material, geometry: p.geometry, key: p.node + material })
+    }
+    return out
+  }, [parts])
 }
 
 export function preloadModels() {
