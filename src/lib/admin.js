@@ -1,0 +1,118 @@
+// What the admin page reads and changes. Every call goes to the shared
+// database, which checks that the signed-in person is an admin
+// (public.is_admin() in supabase/migrations), so nothing here works for
+// anyone else even if they open /admin.
+
+import { friendlyError, getClient, reloadMarket } from './store.js'
+
+function client() {
+  const c = getClient()
+  if (!c) throw new Error('The market database isn’t connected right now.')
+  return c
+}
+
+function check({ data, error }) {
+  if (error) throw new Error(friendlyError(error))
+  return data
+}
+
+// Everything the admin page shows, in one go.
+export async function loadAdminData() {
+  const db = client()
+  const [people, shops, bookings, stalls, sections, streets, streetNames, waitlist] = await Promise.all([
+    db.rpc('admin_people'),
+    db
+      .from('shops')
+      .select('id, owner_id, owner_name, stall_id, name, category, color, whatsapp, status, is_sample, created_at, products(count)')
+      .order('created_at', { ascending: false }),
+    db
+      .from('stall_bookings')
+      .select('id, stall_id, shop_id, seller_id, status, price_paid, starts_at, ends_at, created_at')
+      .order('created_at', { ascending: false }),
+    db.from('stalls').select('id, section_id, side, tier, monthly_price, is_bookable, is_entrance').order('id'),
+    db
+      .from('sections')
+      .select('id, name, status, created_by, request_note, creation_fee, review_note, reviewed_at, created_at')
+      .order('created_at', { ascending: false }),
+    db.from('streets').select('id, section_id, default_name, monthly_price, is_nameable').order('id'),
+    db
+      .from('street_names')
+      .select(
+        'id, street_id, sponsor_id, display_name, monthly_price, billing_months, discount_percent, amount_due, status, payment_ref, starts_at, ends_at, review_note, created_at',
+      )
+      .order('created_at', { ascending: false }),
+    db.from('waitlist').select('id, email, name, interest, city, created_at').order('created_at', { ascending: false }),
+  ])
+  return {
+    people: check(people),
+    shops: check(shops).map((s) => ({ ...s, productCount: s.products?.[0]?.count ?? 0 })),
+    bookings: check(bookings),
+    stalls: check(stalls),
+    sections: check(sections),
+    streets: check(streets),
+    streetNames: check(streetNames),
+    waitlist: check(waitlist),
+  }
+}
+
+export async function reviewSection(sectionId, approve, note = '') {
+  check(await client().rpc('review_section', { p_section_id: sectionId, p_approve: approve, p_note: note }))
+}
+
+export async function reviewStreetName(id, approve, paymentRef = '', note = '') {
+  check(
+    await client().rpc('review_street_name', {
+      p_id: id,
+      p_approve: approve,
+      p_payment_ref: paymentRef.trim() || null,
+      p_note: note,
+    }),
+  )
+}
+
+// Open or close a stall for booking, or change its monthly price (naira, 0 = free).
+export async function updateStall(stallId, patch) {
+  const row = {}
+  if (patch.isBookable !== undefined) row.is_bookable = !!patch.isBookable
+  if (patch.monthlyPrice !== undefined) {
+    const price = Math.round(Number(patch.monthlyPrice))
+    if (!Number.isFinite(price) || price < 0) throw new Error('Type a price of 0 or more.')
+    row.monthly_price = price
+  }
+  const data = check(await client().from('stalls').update(row).eq('id', stallId).select('id'))
+  if (!data?.length) throw new Error('That stall wasn’t changed. Try signing in again.')
+  await reloadMarket()
+}
+
+// Show, hide or suspend a shop. Hidden and suspended shops leave the market.
+export async function setShopStatus(shopId, status) {
+  if (!['active', 'hidden', 'suspended'].includes(status)) throw new Error('Unknown shop status.')
+  const data = check(await client().from('shops').update({ status }).eq('id', shopId).select('id'))
+  if (!data?.length) throw new Error('That shop wasn’t changed. Try signing in again.')
+  await reloadMarket()
+}
+
+// Change what naming a street costs per month, or stop it being named.
+export async function updateStreet(streetId, patch) {
+  const row = {}
+  if (patch.isNameable !== undefined) row.is_nameable = !!patch.isNameable
+  if (patch.monthlyPrice !== undefined) {
+    const price = Math.round(Number(patch.monthlyPrice))
+    if (!Number.isFinite(price) || price < 0) throw new Error('Type a price of 0 or more.')
+    row.monthly_price = price
+  }
+  const data = check(await client().from('streets').update(row).eq('id', streetId).select('id'))
+  if (!data?.length) throw new Error('That street wasn’t changed. Try signing in again.')
+}
+
+// The waitlist as a CSV file, for a spreadsheet or a mailing tool.
+export function waitlistCsv(rows) {
+  const esc = (v) => {
+    let s = String(v ?? '')
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}` // stops spreadsheets running it as a formula
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [['email', 'name', 'interest', 'city', 'joined'].join(',')]
+  for (const r of rows) lines.push([r.email, r.name, r.interest, r.city, r.created_at].map(esc).join(','))
+  return lines.join('\n')
+}

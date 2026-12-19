@@ -22,6 +22,11 @@ update public.profiles set role = 'admin'
  where id = (select id from auth.users where email = 'your-email@example.com');
 ```
 
+Then open **/admin** on the site (or tap **Admin page** on your seller page). It shows requests
+to approve, every shop (hide, suspend or reopen), stalls (open, close, set prices), street
+prices, accounts and the waitlist. It needs `20261219150000_admin.sql`, which lets admins read
+all shops, bookings and the waitlist, and adds `admin_people()` for account emails.
+
 ## Which keys go where
 
 In Supabase, open **Project Settings > API Keys** (and **Data API** for the URL).

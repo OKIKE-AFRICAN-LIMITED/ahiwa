@@ -4,7 +4,7 @@ import Brand from '../components/Brand.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
-import { formatPhone, getAuth, getMyShops, getSeller, getSlots, signOut, updateSeller } from '../lib/store.js'
+import { formatPhone, getAuth, getMyShops, getSeller, getSlots, isAdmin, signOut, updateSeller } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
 // The seller's home: sign up, then see your shops, book a stall and manage products.
@@ -47,9 +47,12 @@ export default function SellPage() {
             </div>
             {editing && <SellerDetails seller={seller} remote={auth.remote} onSaved={() => setEditing(false)} />}
             {auth.remote && (
-              <button type="button" className="btn btn--ghost btn--small" onClick={() => signOut()}>
-                Sign out
-              </button>
+              <div className="row">
+                {isAdmin() && <Link to="/admin" className="btn btn--small">Admin page</Link>}
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => signOut()}>
+                  Sign out
+                </button>
+              </div>
             )}
           </section>
 

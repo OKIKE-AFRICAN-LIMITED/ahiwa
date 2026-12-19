@@ -312,3 +312,47 @@ h1, h2 { line-height: 1.15; }
 .shops-page > p { margin: 0; }
 /* If the 3D can't start, hide the loading screen so the message shows clearly. */
 .market:has(.scene-error) .scene-loading { display: none; }
+
+/* ---------- admin page ---------- */
+.admin h1 { margin: 0.3rem 0 0; }
+.admin h2 { margin: 0.6rem 0 0; font-size: 1.15rem; }
+.admin > .muted.small { margin: -0.6rem 0 0; }
+.admin__tabs { flex-wrap: wrap; overflow: visible; }
+.admin__stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 560px) { .admin__stats { grid-template-columns: repeat(3, 1fr); } }
+.admin__stats button {
+  width: 100%; display: grid; gap: 0.15rem; text-align: left; padding: 0.85rem; font: inherit; color: var(--ink);
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
+}
+.admin__stats button:hover { border-color: var(--clay); }
+.admin__stats strong { font-size: 1.6rem; color: var(--clay); }
+.admin__stats span { font-size: 0.85rem; color: var(--muted); }
+.admin__item { display: grid; gap: 0.5rem; }
+.admin__item p { margin: 0; }
+.admin__note, .admin__price label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.85rem; }
+.admin__note input, .admin__price input {
+  font: inherit; font-size: 16px; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; min-height: 42px;
+}
+.admin__note span { font-weight: 400; }
+.admin__stall { display: grid; gap: 0.6rem; }
+.admin__stall p { margin: 0.15rem 0 0; }
+.admin__price { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.admin__price label { flex: 1 1 160px; }
+.admin__pill {
+  display: inline-block; margin-left: 0.4rem; padding: 0.08rem 0.45rem; border-radius: 999px; font-size: 0.72rem;
+  font-weight: 700; text-transform: capitalize; background: #f1ebe3; color: var(--muted); vertical-align: middle;
+}
+.admin__pill--premium { background: #fde7c7; color: #7c2d12; }
+.admin__shop small { margin-top: 0.1rem; }
+.admin__shop .sample-badge { margin-left: 0.4rem; }
+.admin__status--active { color: #15803d; }
+.admin__status--hidden { color: var(--muted); }
+.admin__status--suspended { color: #b91c1c; }
+.admin__toggle { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+.admin__toggle input { width: 20px; height: 20px; }
+.admin__person p { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
+.admin__table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.admin__table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.admin__table th, .admin__table td { padding: 0.5rem 0.65rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin__table th { color: var(--muted); font-weight: 600; background: #fbf6ee; }
+.admin__table tr:last-child td { border-bottom: 0; }

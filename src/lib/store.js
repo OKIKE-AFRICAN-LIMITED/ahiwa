@@ -323,6 +323,29 @@ export async function signOut() {
   changed()
 }
 
+// ---------- admins (see src/lib/admin.js and the admin page) ----------
+
+// True when the signed-in person is an Ahiwa admin. The database checks this
+// again on every admin read and change, so the page can't be tricked.
+export function isAdmin() {
+  return remote() && !!db.session && db.profile?.role === 'admin'
+}
+
+// The database client, for the admin page only. Null until it has loaded.
+export function getClient() {
+  return remote() ? supabase : null
+}
+
+// Reloads stalls and shops after an admin changes them.
+export async function reloadMarket() {
+  if (remote()) await refresh()
+}
+
+// Database errors as plain sentences, shared with the admin page.
+export function friendlyError(err) {
+  return friendly(err)
+}
+
 // ---------- sellers ----------
 
 export function getSeller() {
