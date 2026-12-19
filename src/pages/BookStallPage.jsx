@@ -4,7 +4,7 @@ import Brand from '../components/Brand.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
-import { CATEGORIES, SHOP_COLORS } from '../data/market.js'
+import { CATEGORIES, SHOP_COLORS, STREET_B } from '../data/market.js'
 import { bookStall, formatPhone, getAuth, getSeller, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
@@ -67,24 +67,36 @@ export default function BookStallPage() {
       ) : (
         <>
           <h2>Pick a spot</h2>
-          <ul className="slots">
-            {slots.map((slot) => {
-              const disabled = !!slot.shop || !slot.bookable
-              return (
-                <li key={slot.id}>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    className={`slot ${slotId === slot.id ? 'slot--picked' : ''} slot--${slot.tier}`}
-                    onClick={() => setForm({ ...form, slotId: slot.id })}
-                  >
-                    <strong>{slot.id}</strong>
-                    <small>{slot.shop ? slot.shop.name : slot.tier === 'premium' ? 'Premium · later' : 'Free'}</small>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          {[
+            ['main', 'Main hall'],
+            [STREET_B.id, `${STREET_B.name}, off the square`],
+          ].map(([street, label]) => (
+            <section key={street} className="slot-group">
+              <h3 className="slot-group__title">{label}</h3>
+              <ul className="slots">
+                {slots
+                  .filter((slot) => (slot.street ?? 'main') === street)
+                  .map((slot) => {
+                    const disabled = !!slot.shop || !slot.bookable
+                    return (
+                      <li key={slot.id}>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          className={`slot ${slotId === slot.id ? 'slot--picked' : ''} slot--${slot.tier}`}
+                          onClick={() => setForm({ ...form, slotId: slot.id })}
+                        >
+                          <strong>{slot.id}</strong>
+                          <small>
+                            {slot.shop ? slot.shop.name : slot.tier === 'premium' ? 'Premium · later' : slot.bookable ? 'Free' : 'Closed'}
+                          </small>
+                        </button>
+                      </li>
+                    )
+                  })}
+              </ul>
+            </section>
+          ))}
 
           {firstFree ? (
             <form className="form" onSubmit={submit}>

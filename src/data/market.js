@@ -1,6 +1,7 @@
 // Layout of the market and the placeholder shops that fill it.
-// Everything here is sample data. When a backend is added, the shops
-// come from the database instead (see src/lib/store.js).
+// Stall spots, streets and billboard spots are fixed here; the shops and what
+// the billboards show come from the database (see src/lib/store.js), with the
+// samples below as a fallback.
 
 export const HALL = {
   id: 'main-hall',
@@ -29,18 +30,74 @@ export const UMBRELLAS = [
   { x: 0, z: -34, color: '#be185d', goods: 'drinks' },
 ]
 
+// Second Street: a street of its own that leads off the square through an
+// opening in the hall's east fence, with stalls on both sides.
+export const STREET_B = {
+  id: 'second-street',
+  name: 'Second Street',
+  z: -26, // centre line, level with the square
+  startX: HALL.width / 2, // the hall's east fence, where the opening is
+  endX: 47, // the street's far wall
+  northZ: -36, // fences either side, in line with the hall's back wall
+  southZ: -16,
+  openingHalf: 3, // the opening in the hall fence runs 3 m either side of the centre line
+}
+
+// Street lamps along both walkways, between the stall rows.
+export const LAMPS = [
+  ...[-10, -2, 6, 14].flatMap((z) => [
+    { x: -3.1, z, ry: -Math.PI / 2 },
+    { x: 3.1, z, ry: Math.PI / 2 },
+  ]),
+  ...[22, 30, 38].flatMap((x) => [
+    { x, z: STREET_B.z - 3.1, ry: Math.PI },
+    { x, z: STREET_B.z + 3.1, ry: 0 },
+  ]),
+]
+
 // Round things the shopper can't walk through: { x, z, r } in metres.
 export const OBSTACLES = [
   { x: SQUARE.x, z: SQUARE.z, r: SQUARE.seatRadius + 0.35 },
   ...UMBRELLAS.map((u) => ({ x: u.x, z: u.z, r: 1.05 })),
   { x: -4.1, z: 21.6, r: 0.75 }, // gate pillars
   { x: 4.1, z: 21.6, r: 0.75 },
+  ...LAMPS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
+  // pillars of Second Street's arch, either side of the opening
+  { x: STREET_B.startX, z: STREET_B.z - STREET_B.openingHalf - 0.2, r: 0.6 },
+  { x: STREET_B.startX, z: STREET_B.z + STREET_B.openingHalf + 0.2, r: 0.6 },
 ]
+
+// Fences the shopper can't walk through, as boxes: { x1, z1, x2, z2 }.
+// The hall's east fence has a gap where Second Street opens off the square.
+const FENCE = 0.55 // half the fence's thickness plus a little room for the shopper
+const HX = HALL.width / 2
+export const WALLS = [
+  { x1: -HX - FENCE, z1: HALL.backZ, x2: -HX + FENCE, z2: HALL.entranceZ }, // west fence
+  { x1: -HX, z1: HALL.backZ - FENCE, x2: HX, z2: HALL.backZ + FENCE }, // back fence
+  { x1: HX - FENCE, z1: HALL.backZ, x2: HX + FENCE, z2: STREET_B.z - STREET_B.openingHalf }, // east fence, behind the opening
+  { x1: HX - FENCE, z1: STREET_B.z + STREET_B.openingHalf, x2: HX + FENCE, z2: HALL.entranceZ }, // east fence, in front
+  { x1: HX, z1: STREET_B.northZ - FENCE, x2: STREET_B.endX, z2: STREET_B.northZ + FENCE }, // Second Street, north fence
+  { x1: HX, z1: STREET_B.southZ - FENCE, x2: STREET_B.endX, z2: STREET_B.southZ + FENCE }, // Second Street, south fence
+  { x1: STREET_B.endX - FENCE, z1: STREET_B.northZ, x2: STREET_B.endX + FENCE, z2: STREET_B.southZ }, // its far wall
+]
+
+// The furthest the shopper can go, before the fences above are checked.
+export const BOUNDS = {
+  minX: -HX + 0.8,
+  maxX: STREET_B.endX - 0.8,
+  minZ: HALL.backZ + 0.8,
+  maxZ: HALL.entranceZ - 0.6,
+}
+
+// Which way a stall faces (its front, towards the walkway), as an x, z direction.
+export function facing(slot) {
+  return { x: Math.sin(slot.rotationY), z: Math.cos(slot.rotationY) }
+}
 
 // Stall slots: fixed spots in the hall that sellers can book.
 // "premium" slots sit by the entrance and along the main walkway.
 const ROWS = [-14, -6, 2, 10] // z positions, far end to entrance
-export const SLOTS = ROWS.flatMap((z, row) =>
+const HALL_SLOTS = ROWS.flatMap((z, row) =>
   ['left', 'right'].map((side) => ({
     id: `A${row + 1}-${side === 'left' ? 'L' : 'R'}`,
     hallId: HALL.id,
@@ -49,8 +106,90 @@ export const SLOTS = ROWS.flatMap((z, row) =>
     z,
     rotationY: side === 'left' ? Math.PI / 2 : -Math.PI / 2, // face the walkway
     tier: row >= 2 ? 'premium' : 'basic', // the two rows nearest the entrance
+    street: 'main',
   })),
 )
+
+// Second Street: four stalls a side, all free basic stalls for now.
+// "left" is the north side (facing south, onto the street), "right" the south side.
+const STREET_B_COLUMNS = [18, 26, 34, 42] // x positions, from the square outwards
+const STREET_B_SLOTS = STREET_B_COLUMNS.flatMap((x, col) =>
+  ['left', 'right'].map((side) => ({
+    id: `B${col + 1}-${side === 'left' ? 'L' : 'R'}`,
+    hallId: HALL.id,
+    side,
+    x,
+    z: side === 'left' ? STREET_B.z - 7 : STREET_B.z + 7,
+    rotationY: side === 'left' ? 0 : Math.PI,
+    tier: 'basic',
+    street: STREET_B.id,
+  })),
+)
+
+export const SLOTS = [...HALL_SLOTS, ...STREET_B_SLOTS]
+
+// Where a shopper stands to face a stall, a few steps out on the walkway,
+// and which way they look (the camera's yaw).
+export function standingSpot(slot, distance = 4) {
+  const f = facing(slot)
+  return { x: slot.x + f.x * distance, z: slot.z + f.z * distance, yaw: slot.rotationY }
+}
+
+// Billboards: big boards on posts, above the stalls. For now they show Ahiwa
+// and OKIKE promotions; an admin changes them on the admin page. Each spot is
+// fixed here; what it shows comes from the database (or BILLBOARDS below).
+// rotationY turns the board's face, like a stall's front.
+export const BILLBOARD_SPOTS = [
+  { id: 'hall-west', x: -HX + 0.6, z: -2, rotationY: Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'hall-east', x: HX - 0.6, z: 6, rotationY: -Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'street-north', x: 30, z: STREET_B.northZ + 0.6, rotationY: 0, width: 6, height: 3, y: 4.2 },
+  { id: 'street-south', x: 22, z: STREET_B.southZ - 0.6, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
+  { id: 'street-end', x: STREET_B.endX - 0.6, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
+]
+
+// What the billboards show when the database can't be reached.
+export const BILLBOARDS = [
+  {
+    id: 'hall-west',
+    headline: 'Book a free stall',
+    body: 'Sell on Ahiwa: your shop in the 3D market, orders on WhatsApp.',
+    cta: 'Tap “Sell here” to start',
+    link: '',
+    color: '#9a3412',
+  },
+  {
+    id: 'hall-east',
+    headline: 'OKIKE Studio',
+    body: 'Design, motion and software for African brands.',
+    cta: 'studio.okikeenterprises.com',
+    link: 'https://studio.okikeenterprises.com',
+    color: '#1b1410',
+  },
+  {
+    id: 'street-north',
+    headline: 'Welcome to Second Street',
+    body: 'New stalls, free while Ahiwa launches.',
+    cta: 'Book one from “Sell here”',
+    link: '',
+    color: '#15803d',
+  },
+  {
+    id: 'street-south',
+    headline: 'Your brand here',
+    body: 'Billboard spots in the market are coming soon.',
+    cta: 'Ask Ahiwa about advertising',
+    link: '',
+    color: '#0369a1',
+  },
+  {
+    id: 'street-end',
+    headline: 'OKIKE Academy',
+    body: 'Learn tech skills at your own pace.',
+    cta: 'academy.okikeenterprises.com',
+    link: 'https://academy.okikeenterprises.com',
+    color: '#7c3aed',
+  },
+]
 
 export const CATEGORIES = [
   'Fashion',

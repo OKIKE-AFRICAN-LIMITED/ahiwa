@@ -17,6 +17,6 @@ export function saveQuality(q) {
 }
 
 export const QUALITY = {
-  low: { shadows: false, dpr: [1, 1.25], crowd: 18, antialias: false, decor: false, shadowMap: 0 },
-  high: { shadows: true, dpr: [1, 1.75], crowd: 36, antialias: true, decor: true, shadowMap: 2048 },
+  low: { shadows: false, dpr: [1, 1.25], crowd: 24, antialias: false, decor: false, shadowMap: 0, effects: false },
+  high: { shadows: true, dpr: [1, 1.75], crowd: 44, antialias: true, decor: true, shadowMap: 2048, effects: true },
 }

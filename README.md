@@ -15,6 +15,15 @@ This repository is the **starter structure**: a working skeleton to build on, no
 - **Entrance gate and central square**: painted pillars, an arch with the AHIWA sign facing both ways, flags and
   lamps. The walkway leads to a laid-stone square with a big shade tree on a round seat, traders under striped
   umbrellas, benches and bunting.
+- **Second Street**: a paved street off the square, through an arch in the hall's east fence, with eight more free
+  stalls (B1 to B4, both sides), its own bunting and a far wall. The top bar says which street you're on.
+- **Billboards**: five boards on steel posts above the stalls, showing Ahiwa and OKIKE promotions for now. Admins
+  change the words, colour, link or picture, or switch a board off, on the admin page. Tapping a board with a link
+  opens it.
+- **A town round the market**: painted houses with zinc roofs and water tanks beyond the fences, street lamps with
+  glowing lanterns along both walkways, and soft shade under every stall. Light comes from a warm sky as well as the
+  sun. Computers also get soft contact shadows, a glow round the lamps and darker corners (`Effects.jsx`), which phones
+  skip; on phones each street's stalls are drawn only when you could see them.
 - **People**: shoppers, sellers and hawkers built from simple shapes, with geles, caps, wrappers and kaftans. Walkers
   swing their arms and legs along the walkway and round the square, some carrying trays on their heads; sellers stand
   behind counters and wave now and then. Each body part is one instanced mesh, so the crowd costs about ten draw calls.
@@ -116,7 +125,7 @@ src/
   App.jsx                   routes: /  /shop/:shopId  /book
   index.css                 all styles (mobile first)
   data/
-    market.js               the hall size, stall spots (basic/premium), categories, sample shops
+    market.js               the hall and Second Street, stall spots, fences, lamps, billboard spots, sample shops
   lib/
     store.js                the only place that reads/writes sellers, shops and products; search; WhatsApp links
     useMarket.js            re-renders a page when market data changes
@@ -134,11 +143,15 @@ src/
     market/
       MarketScene.jsx       the 3D canvas: lights, sky, hall, stalls, crowd, player
       Hall.jsx              ground, walkway, fence, mural, gate, bunting, trees
+      SecondStreet.jsx      Second Street: paving, fences, arch with its sign, bunting
+      Surroundings.jsx      the town beyond the fences, street lamps, soft shade under stalls
+      Billboards.jsx        billboards on posts; text drawn on a canvas, or an admin's picture
+      Effects.jsx           finishing effects for computers only (ambient occlusion, glow, vignette)
+      People.jsx            shoppers, sellers and hawkers (instanced, so it stays light)
       Stall.jsx             one stall: wooden frame, plank walls, cloth awning, signboard, framed products
       Goods.jsx             goods on the counter, by category
-      Crowd.jsx             shoppers and traders (instanced, so it stays light)
       textures.js           wood, cloth, signs, product cards, earth and paving drawn on a canvas
-      Player.jsx            first-person walking and looking, kept inside the hall
+      Player.jsx            first-person walking and looking, kept inside the hall and Second Street
   pages/
     MarketPage.jsx          the 3D market plus the overlay (top bar, nearby-shop card, joystick)
     ShopPage.jsx            one seller's shop

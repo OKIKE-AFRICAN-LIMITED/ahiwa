@@ -3,6 +3,8 @@
 // (public.is_admin() in supabase/migrations), so nothing here works for
 // anyone else even if they open /admin.
 
+import { PHOTO_BUCKET } from './backend.js'
+import { billboardPhoto } from './image.js'
 import { friendlyError, getClient, reloadMarket } from './store.js'
 
 function client() {
@@ -19,7 +21,7 @@ function check({ data, error }) {
 // Everything the admin page shows, in one go.
 export async function loadAdminData() {
   const db = client()
-  const [people, shops, bookings, stalls, sections, streets, streetNames, waitlist] = await Promise.all([
+  const [people, shops, bookings, stalls, sections, streets, streetNames, waitlist, billboards] = await Promise.all([
     db.rpc('admin_people'),
     db
       .from('shops')
@@ -42,6 +44,7 @@ export async function loadAdminData() {
       )
       .order('created_at', { ascending: false }),
     db.from('waitlist').select('id, email, name, interest, city, created_at').order('created_at', { ascending: false }),
+    db.from('billboards').select('id, headline, body, cta, link, image_path, color, is_on, sort_order, updated_at').order('sort_order'),
   ])
   return {
     people: check(people),
@@ -52,6 +55,10 @@ export async function loadAdminData() {
     streets: check(streets),
     streetNames: check(streetNames),
     waitlist: check(waitlist),
+    billboards: check(billboards).map((b) => ({
+      ...b,
+      imageUrl: b.image_path ? db.storage.from(PHOTO_BUCKET).getPublicUrl(b.image_path).data.publicUrl : '',
+    })),
   }
 }
 
@@ -103,6 +110,47 @@ export async function updateStreet(streetId, patch) {
   }
   const data = check(await client().from('streets').update(row).eq('id', streetId).select('id'))
   if (!data?.length) throw new Error('That street wasn’t changed. Try signing in again.')
+}
+
+// Change what a billboard shows, or switch it on or off.
+export async function updateBillboard(id, patch) {
+  const row = {}
+  if (patch.headline !== undefined) row.headline = patch.headline.trim().slice(0, 40)
+  if (patch.body !== undefined) row.body = patch.body.trim().slice(0, 90)
+  if (patch.cta !== undefined) row.cta = patch.cta.trim().slice(0, 40)
+  if (patch.link !== undefined) {
+    const link = patch.link.trim()
+    if (link && !/^https:\/\/\S+$/.test(link)) throw new Error('A link must start with https:// and have no spaces.')
+    row.link = link || null
+  }
+  if (patch.color !== undefined) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(patch.color)) throw new Error('Pick a colour.')
+    row.color = patch.color
+  }
+  if (patch.isOn !== undefined) row.is_on = !!patch.isOn
+  if (patch.imagePath !== undefined) row.image_path = patch.imagePath || null
+  const data = check(await client().from('billboards').update(row).eq('id', id).select('id'))
+  if (!data?.length) throw new Error('That billboard wasn’t changed. Try signing in again.')
+  await reloadMarket()
+}
+
+// Puts a picture on a billboard in place of the painted board. The picture is
+// cropped to the board's shape and saved in the admin's own photo folder.
+export async function setBillboardPicture(id, file) {
+  const db = client()
+  const { data: userData } = await db.auth.getUser()
+  const uid = userData?.user?.id
+  if (!uid) throw new Error('Please sign in again.')
+  const blob = await billboardPhoto(file)
+  const path = `${uid}/billboard-${id}-${Date.now()}.jpg`
+  const up = await db.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (up.error) throw new Error(friendlyError(up.error))
+  try {
+    await updateBillboard(id, { imagePath: path })
+  } catch (err) {
+    await db.storage.from(PHOTO_BUCKET).remove([path])
+    throw err
+  }
 }
 
 // The waitlist as a CSV file, for a spreadsheet or a mailing tool.

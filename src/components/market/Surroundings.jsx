@@ -1,0 +1,226 @@
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { HALL, LAMPS, SQUARE, STREET_B, UMBRELLAS } from '../../data/market.js'
+import { blobTexture, buildingTexture, zincTexture } from './textures.js'
+
+// Everything around the market itself: street lamps along the walkways and
+// a town of painted houses beyond the fences. Both are instanced, so the
+// whole town costs a handful of draw calls, on phones too.
+export default function Surroundings({ decor = true }) {
+  return (
+    <group>
+      {/* earth that runs out to the horizon, under the town */}
+      <mesh rotation-x={-Math.PI / 2} position={[10, -0.03, -10]}>
+        <planeGeometry args={[320, 320]} />
+        <meshStandardMaterial color="#8f5532" roughness={1} />
+      </mesh>
+      <Town dense={decor} />
+      <Lamps />
+    </group>
+  )
+}
+
+function seeded(seed) {
+  let s = seed
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
+}
+
+const PAINT = ['#f1e4c8', '#e9c46a', '#f4a261', '#e07a5f', '#cdeac0', '#a8dadc', '#f6f1e9', '#e5989b', '#d4a373', '#bde0fe']
+
+// How far a point is outside the market (the hall plus Second Street).
+function outside(x, z) {
+  const rects = [
+    [-HALL.width / 2, HALL.backZ, HALL.width / 2, HALL.entranceZ],
+    [STREET_B.startX, STREET_B.northZ, STREET_B.endX, STREET_B.southZ],
+  ]
+  let best = Infinity
+  for (const [x1, z1, x2, z2] of rects) {
+    const dx = Math.max(x1 - x, 0, x - x2)
+    const dz = Math.max(z1 - z, 0, z - z2)
+    best = Math.min(best, Math.hypot(dx, dz))
+  }
+  return best
+}
+
+// Houses on a loose grid around the market, leaving the road to the gate clear.
+function makeTown(dense) {
+  const rand = seeded(7)
+  const list = []
+  const step = dense ? 8 : 10
+  for (let gx = -60; gx <= 90; gx += step) {
+    for (let gz = -80; gz <= 70; gz += step) {
+      const x = gx + (rand() - 0.5) * 3
+      const z = gz + (rand() - 0.5) * 3
+      const d = outside(x, z)
+      if (d < 10 || d > 34) continue
+      if (Math.abs(x) < 9 && z > HALL.entranceZ) continue // the road to the gate
+      const storeys = rand() < 0.55 ? 1 : rand() < 0.75 ? 2 : 3
+      list.push({
+        x,
+        z,
+        w: 4.5 + rand() * 3,
+        d: 4.5 + rand() * 3,
+        h: storeys * 3 + 0.4,
+        ry: (rand() < 0.5 ? 0 : Math.PI / 2) + (rand() - 0.5) * 0.12,
+        color: PAINT[Math.floor(rand() * PAINT.length)],
+        zinc: storeys === 1 || rand() < 0.4, // pitched zinc roof, or flat with a water tank
+      })
+    }
+  }
+  return list
+}
+
+const m4 = new THREE.Matrix4()
+const q = new THREE.Quaternion()
+const v = new THREE.Vector3()
+const s = new THREE.Vector3()
+const Y = new THREE.Vector3(0, 1, 0)
+
+function Town({ dense }) {
+  const houses = useMemo(() => makeTown(dense), [dense])
+  const pitched = houses.filter((h) => h.zinc)
+  const flat = houses.filter((h) => !h.zinc)
+  const walls = useRef()
+  const roofs = useRef()
+  const tanks = useRef()
+  const parapets = useRef()
+  const wallTex = useMemo(() => buildingTexture(), [])
+  const zinc = useMemo(() => zincTexture(), [])
+  const roofGeo = useMemo(() => {
+    // a four-sided hip roof: a cone with four segments, turned to line up with the walls
+    const g = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1)
+    g.rotateY(Math.PI / 4)
+    g.translate(0, 0.5, 0)
+    return g
+  }, [])
+
+  useLayoutEffect(() => {
+    const c = new THREE.Color()
+    houses.forEach((h, i) => {
+      q.setFromAxisAngle(Y, h.ry)
+      walls.current.setMatrixAt(i, m4.compose(v.set(h.x, h.h / 2, h.z), q, s.set(h.w, h.h, h.d)))
+      walls.current.setColorAt(i, c.set(h.color))
+    })
+    walls.current.instanceMatrix.needsUpdate = true
+    if (walls.current.instanceColor) walls.current.instanceColor.needsUpdate = true
+
+    pitched.forEach((h, i) => {
+      q.setFromAxisAngle(Y, h.ry)
+      roofs.current.setMatrixAt(i, m4.compose(v.set(h.x, h.h, h.z), q, s.set(h.w * 1.12, 1.6, h.d * 1.12)))
+    })
+    roofs.current.instanceMatrix.needsUpdate = true
+
+    flat.forEach((h, i) => {
+      q.setFromAxisAngle(Y, h.ry)
+      parapets.current.setMatrixAt(i, m4.compose(v.set(h.x, h.h + 0.15, h.z), q, s.set(h.w + 0.2, 0.3, h.d + 0.2)))
+      // a black plastic water tank on a corner of the roof
+      const ox = Math.cos(h.ry) * h.w * 0.25 + Math.sin(h.ry) * h.d * 0.25
+      const oz = -Math.sin(h.ry) * h.w * 0.25 + Math.cos(h.ry) * h.d * 0.25
+      tanks.current.setMatrixAt(i, m4.compose(v.set(h.x + ox, h.h + 0.9, h.z + oz), q.identity(), s.set(1, 1, 1)))
+    })
+    parapets.current.instanceMatrix.needsUpdate = true
+    tanks.current.instanceMatrix.needsUpdate = true
+  }, [houses, pitched, flat])
+
+  return (
+    <group>
+      <instancedMesh ref={walls} args={[undefined, undefined, houses.length]} frustumCulled={false}>
+        <boxGeometry />
+        <meshStandardMaterial map={wallTex} roughness={0.95} />
+      </instancedMesh>
+      <instancedMesh ref={roofs} args={[roofGeo, undefined, Math.max(pitched.length, 1)]} frustumCulled={false}>
+        <meshStandardMaterial map={zinc} roughness={0.6} metalness={0.35} color="#d8d6cf" />
+      </instancedMesh>
+      <instancedMesh ref={parapets} args={[undefined, undefined, Math.max(flat.length, 1)]} frustumCulled={false}>
+        <boxGeometry />
+        <meshStandardMaterial color="#e7dcc6" roughness={0.95} />
+      </instancedMesh>
+      <instancedMesh ref={tanks} args={[undefined, undefined, Math.max(flat.length, 1)]} frustumCulled={false}>
+        <cylinderGeometry args={[0.55, 0.55, 1.2, 12]} />
+        <meshStandardMaterial color="#1f2328" roughness={0.5} />
+      </instancedMesh>
+    </group>
+  )
+}
+
+// Street lamps: a green pole, an arm reaching over the walkway and a warm
+// glowing lantern. The glow is the lantern's own colour, not a real light,
+// so lamps cost nothing extra to draw.
+function Lamps() {
+  const poles = useRef()
+  const arms = useRef()
+  const heads = useRef()
+  const bulbs = useRef()
+  const n = LAMPS.length
+
+  useLayoutEffect(() => {
+    LAMPS.forEach((l, i) => {
+      // the arm reaches towards the middle of the walkway the lamp stands by
+      const inHall = l.x < HALL.width / 2
+      const dx = inHall ? -Math.sign(l.x) : 0
+      const dz = inHall ? 0 : Math.sign(STREET_B.z - l.z)
+      const yaw = Math.atan2(dx, dz)
+      q.setFromAxisAngle(Y, yaw)
+      poles.current.setMatrixAt(i, m4.compose(v.set(l.x, 2.1, l.z), q, s.set(1, 1, 1)))
+      arms.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.45, 4.15, l.z + dz * 0.45), q, s.set(1, 1, 1)))
+      heads.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.95, l.z + dz * 0.9), q, s.set(1, 1, 1)))
+      bulbs.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.78, l.z + dz * 0.9), q, s.set(1, 1, 1)))
+    })
+    ;[poles, arms, heads, bulbs].forEach((r) => (r.current.instanceMatrix.needsUpdate = true))
+  }, [])
+
+  return (
+    <group>
+      <instancedMesh ref={poles} args={[undefined, undefined, n]} castShadow>
+        <cylinderGeometry args={[0.06, 0.09, 4.2, 8]} />
+        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
+      </instancedMesh>
+      <instancedMesh ref={arms} args={[undefined, undefined, n]}>
+        <boxGeometry args={[0.06, 0.06, 0.95]} />
+        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
+      </instancedMesh>
+      <instancedMesh ref={heads} args={[undefined, undefined, n]}>
+        <cylinderGeometry args={[0.08, 0.26, 0.28, 8]} />
+        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
+      </instancedMesh>
+      <instancedMesh ref={bulbs} args={[undefined, undefined, n]}>
+        <sphereGeometry args={[0.13, 10, 8]} />
+        <meshStandardMaterial color="#fff6d8" emissive="#ffcf70" emissiveIntensity={2.4} toneMapped={false} />
+      </instancedMesh>
+    </group>
+  )
+}
+
+// Soft dark patches on the ground under stalls, umbrellas and the tree seat,
+// where light can't reach. Cheap stand-ins for the soft shadows that big
+// computers draw, and they make every stall look planted on the ground.
+export function GroundShade({ slots }) {
+  const ref = useRef()
+  const blob = useMemo(() => blobTexture(), [])
+  const patches = useMemo(
+    () => [
+      ...slots.map((slot) => ({ x: slot.x, z: slot.z, ry: slot.rotationY, w: 6.2, d: 4.4, o: 0.1 })),
+      ...UMBRELLAS.map((u) => ({ x: u.x, z: u.z, ry: 0, w: 3.6, d: 3.6, o: 0 })),
+      { x: SQUARE.x, z: SQUARE.z, ry: 0, w: 7.5, d: 7.5, o: 0 },
+    ],
+    [slots],
+  )
+  useLayoutEffect(() => {
+    const X = new THREE.Vector3(1, 0, 0)
+    const lay = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2)
+    patches.forEach((p, i) => {
+      q.setFromAxisAngle(Y, p.ry).multiply(lay)
+      // shift the patch a little towards the back of a stall, under its roof
+      const ox = -Math.sin(p.ry) * p.o * p.d
+      const oz = -Math.cos(p.ry) * p.o * p.d
+      ref.current.setMatrixAt(i, m4.compose(v.set(p.x + ox, 0.02, p.z + oz), q, s.set(p.w, p.d, 1)))
+    })
+    ref.current.instanceMatrix.needsUpdate = true
+  }, [patches])
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, patches.length]} frustumCulled={false} renderOrder={1}>
+      <planeGeometry />
+      <meshBasicMaterial map={blob} transparent depthWrite={false} opacity={0.75} color="#000000" />
+    </instancedMesh>
+  )
+}

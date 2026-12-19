@@ -1,11 +1,16 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, OBSTACLES, SLOTS } from '../../data/market.js'
+import { BOUNDS, HALL, OBSTACLES, SLOTS, WALLS, facing } from '../../data/market.js'
 
 const SPEED = 4.5 // metres per second
 const EYE = 1.65
 const LOOK_SPEED = 0.005
+// A stall's solid footprint, in metres from its centre: goods spread out in
+// front, the plank wall behind, and its width either side.
+const STALL_FRONT = 2.7
+const STALL_BACK = 1.4
+const STALL_HALF = 2.6
 
 // First-person walking: WASD / arrow keys on a computer, the on-screen
 // joystick on a phone, and drag anywhere on the scene to turn.
@@ -87,25 +92,40 @@ export default function Player({ inputRef, teleport, onMove }) {
     if (step.lengthSq() > 1) step.normalize()
     pos.current.addScaledVector(step, SPEED * Math.min(delta, 0.1))
 
-    // stay inside the hall
-    const hx = HALL.width / 2 - 0.8
-    pos.current.x = THREE.MathUtils.clamp(pos.current.x, -hx, hx)
-    pos.current.z = THREE.MathUtils.clamp(pos.current.z, HALL.backZ + 0.8, HALL.entranceZ - 0.6)
+    // stay inside the market: the hall and Second Street
+    pos.current.x = THREE.MathUtils.clamp(pos.current.x, BOUNDS.minX, BOUNDS.maxX)
+    pos.current.z = THREE.MathUtils.clamp(pos.current.z, BOUNDS.minZ, BOUNDS.maxZ)
 
-    // stalls are solid: push the shopper out the shortest way
-    for (const slot of SLOTS) {
-      const side = Math.sign(slot.x)
-      const ax = pos.current.x * side // distance from the middle, towards this stall's side
-      const inner = Math.abs(slot.x) - 2.7 // goods in front of the stall (walkway side)
-      const outer = Math.abs(slot.x) + 1.4 // stall back
-      const dz = pos.current.z - slot.z
-      if (ax <= inner || ax >= outer || Math.abs(dz) >= 2.6) continue
+    // fences are solid boxes: push the shopper out the shortest way
+    for (const w of WALLS) {
+      const p = pos.current
+      if (p.x <= w.x1 || p.x >= w.x2 || p.z <= w.z1 || p.z >= w.z2) continue
       const push = [
-        [ax - inner, () => (pos.current.x = side * inner)],
-        [outer - ax, () => (pos.current.x = side * outer)],
-        [2.6 - Math.abs(dz), () => (pos.current.z = slot.z + Math.sign(dz || 1) * 2.6)],
+        [p.x - w.x1, () => (p.x = w.x1)],
+        [w.x2 - p.x, () => (p.x = w.x2)],
+        [p.z - w.z1, () => (p.z = w.z1)],
+        [w.z2 - p.z, () => (p.z = w.z2)],
       ].sort((a, b) => a[0] - b[0])
       push[0][1]()
+    }
+
+    // stalls are solid: push the shopper out the shortest way, measured in the
+    // stall's own frame (front towards its walkway, across its width)
+    for (const slot of SLOTS) {
+      const f = facing(slot)
+      const dx = pos.current.x - slot.x
+      const dz = pos.current.z - slot.z
+      const front = dx * f.x + dz * f.z // towards the walkway
+      const across = dx * f.z - dz * f.x
+      if (front >= STALL_FRONT || front <= -STALL_BACK || Math.abs(across) >= STALL_HALF) continue
+      const options = [
+        [STALL_FRONT - front, STALL_FRONT, across],
+        [front + STALL_BACK, -STALL_BACK, across],
+        [STALL_HALF - Math.abs(across), front, Math.sign(across || 1) * STALL_HALF],
+      ].sort((a, b) => a[0] - b[0])
+      const [, nf, na] = options[0]
+      pos.current.x = slot.x + f.x * nf + f.z * na
+      pos.current.z = slot.z + f.z * nf - f.x * na
     }
 
     // the tree seat, umbrellas and gate pillars are round: push straight out

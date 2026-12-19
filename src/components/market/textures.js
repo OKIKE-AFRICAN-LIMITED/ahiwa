@@ -500,3 +500,165 @@ export function productCardTexture(product, priceLabel, color, size = 256) {
   }
   return tex
 }
+
+// The same picture tiled a different number of times, for a surface of
+// another size (the canvas is shared, so this costs no extra drawing).
+export function repeated(texture, rx, ry) {
+  const key = `${texture.uuid}:${rx}x${ry}`
+  if (cache.has(key)) return cache.get(key)
+  const t = texture.clone()
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(rx, ry)
+  t.needsUpdate = true
+  cache.set(key, t)
+  return t
+}
+
+// The board over Second Street's entrance: a street-name sign, cream on blue.
+export function streetSignTexture(name) {
+  return canvasTexture(`street-sign:${name}`, 1024, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, '#0b5a8a')
+    g.addColorStop(1, '#073e60')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = '#f8f3e6'
+    ctx.lineWidth = 10
+    ctx.strokeRect(14, 14, w - 28, h - 28)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#fff8e7'
+    const size = fitText(ctx, name.toUpperCase(), w - 120, 120, 900)
+    ctx.font = `900 ${size}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
+    ctx.fillText(name.toUpperCase(), w / 2, h * 0.44)
+    ctx.fillStyle = '#f4c542'
+    ctx.font = "700 32px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    ctx.fillText('AHIWA MARKET · MORE STALLS THIS WAY', w / 2, h * 0.76)
+  })
+}
+
+// Wrap words onto lines no wider than maxWidth, at the current font.
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = String(text ?? '').split(/\s+/).filter(Boolean)
+  const lines = []
+  let line = ''
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word
+    if (ctx.measureText(next).width <= maxWidth || !line) line = next
+    else {
+      lines.push(line)
+      line = word
+    }
+  }
+  if (line) lines.push(line)
+  if (lines.length > maxLines) {
+    lines.length = maxLines
+    lines[maxLines - 1] = `${lines[maxLines - 1].replace(/\s+\S*$/, '')}…`
+  }
+  return lines
+}
+
+// A billboard: a coloured board with a big headline, a line of text and a
+// call to action in a pale band along the bottom. 2:1, like the boards.
+export function billboardTexture({ headline, body, cta, color }) {
+  const bg = /^#[0-9a-f]{6}$/i.test(color ?? '') ? color : '#9a3412'
+  const key = `billboard:${bg}:${headline}:${body}:${cta}`
+  return canvasTexture(key, 1024, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h)
+    g.addColorStop(0, shade(bg, 0.06))
+    g.addColorStop(1, shade(bg, -0.08))
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    // painted market pattern down the left edge
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = ['#f4c542', '#fbf3e4', 'rgba(255,255,255,0.25)'][i % 3]
+      ctx.beginPath()
+      const y = 40 + i * 52
+      ctx.moveTo(34, y)
+      ctx.lineTo(52, y + 18)
+      ctx.lineTo(34, y + 36)
+      ctx.lineTo(16, y + 18)
+      ctx.closePath()
+      ctx.fill()
+    }
+    const left = 90
+    const width = w - left - 50
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = '#fff8e7'
+    const hs = fitText(ctx, headline || 'Ahiwa', width, 104, 900)
+    ctx.font = `900 ${hs}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
+    ctx.fillText(headline || 'Ahiwa', left, 150)
+    ctx.fillStyle = 'rgba(255,248,231,0.92)'
+    ctx.font = "600 44px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    wrapLines(ctx, body, width, 3).forEach((line, i) => ctx.fillText(line, left, 232 + i * 56))
+    if (cta) {
+      ctx.fillStyle = '#fbf3e4'
+      ctx.fillRect(0, h - 104, w, 104)
+      ctx.fillStyle = shade(bg, -0.12)
+      const cs = fitText(ctx, cta, w - left - 50, 46, 800)
+      ctx.font = `800 ${cs}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
+      ctx.fillText(cta, left, h - 38)
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.font = "700 22px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    ctx.textAlign = 'right'
+    ctx.fillText('AHIWA', w - 28, 44)
+  })
+}
+
+// Town buildings beyond the fences: a painted wall with two rows of windows
+// and a door. White, so each building's own colour tints it.
+export function buildingTexture() {
+  return canvasTexture('building', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, w, h)
+    for (let i = 0; i < 300; i++) {
+      ctx.fillStyle = 'rgba(0,0,0,0.04)'
+      ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3)
+    }
+    // plinth
+    ctx.fillStyle = 'rgba(70,40,20,0.35)'
+    ctx.fillRect(0, h * 0.9, w, h * 0.1)
+    const win = (x, y, ww, hh) => {
+      ctx.fillStyle = '#3b2f2a'
+      ctx.fillRect(x, y, ww, hh)
+      ctx.fillStyle = 'rgba(160,200,220,0.55)'
+      ctx.fillRect(x + 3, y + 3, ww / 2 - 4, hh - 6)
+      ctx.fillStyle = 'rgba(120,80,50,0.9)'
+      ctx.fillRect(x + ww / 2 + 1, y + 3, ww / 2 - 4, hh - 6)
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'
+      ctx.fillRect(x - 3, y + hh, ww + 6, 4)
+    }
+    for (let c = 0; c < 3; c++) {
+      win(26 + c * 80, 34, 44, 52)
+      if (c !== 1) win(26 + c * 80, 136, 44, 52)
+    }
+    ctx.fillStyle = '#5b3a1f'
+    ctx.fillRect(w / 2 - 22, 136, 44, h * 0.9 - 136)
+  })
+}
+
+// Corrugated zinc for roofs: grey ridges with rust streaks.
+export function zincTexture() {
+  return canvasTexture(
+    'zinc',
+    128,
+    128,
+    (ctx, w, h) => {
+      for (let x = 0; x < w; x += 8) {
+        const g = ctx.createLinearGradient(x, 0, x + 8, 0)
+        g.addColorStop(0, '#8d8f8c')
+        g.addColorStop(0.5, '#c9cbc6')
+        g.addColorStop(1, '#7d7f7b')
+        ctx.fillStyle = g
+        ctx.fillRect(x, 0, 8, h)
+      }
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = `rgba(${140 + Math.random() * 40},70,30,${0.15 + Math.random() * 0.25})`
+        ctx.fillRect(Math.random() * w, Math.random() * h * 0.6, 3 + Math.random() * 5, 20 + Math.random() * 50)
+      }
+    },
+    [2, 1],
+  )
+}

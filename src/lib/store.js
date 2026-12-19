@@ -15,7 +15,7 @@
 //             whatsapp, currency, sample, products: [product] }
 //   product { id, name, price, description, image, imagePath }
 
-import { SEED_SHOPS, SLOTS } from '../data/market.js'
+import { BILLBOARDS, SEED_SHOPS, SLOTS } from '../data/market.js'
 import { HAS_BACKEND, PHOTO_BUCKET, loadClient } from './backend.js'
 
 let supabase = null // set once the database library has loaded
@@ -107,11 +107,12 @@ const db = {
   status: HAS_BACKEND ? 'loading' : 'off',
   stalls: new Map(), // id -> { tier, bookable }
   shops: [],
+  billboards: null, // from the database, once it answers
   session: null,
   profile: null,
   error: '',
   // True after opening a "set a new password" email link, until the new password is saved.
-  recovery: typeof window !== 'undefined' && /type=recovery/.test(window.location.hash),
+  recovery: typeof window !== 'undefined' && /type=recovery/.test(window.location?.hash ?? ''),
 }
 
 function remote() {
@@ -158,7 +159,28 @@ function mapShop(row) {
   }
 }
 
+function mapBillboard(row) {
+  return {
+    id: row.id,
+    headline: row.headline,
+    body: row.body,
+    cta: row.cta,
+    link: row.link ?? '',
+    color: row.color,
+    imageUrl: row.image_path ? photoUrl(row.image_path) : '',
+  }
+}
+
 async function loadMarket() {
+  // Billboards are extras: if they can't be read, the built-in ones show.
+  supabase
+    .from('billboards')
+    .select('id, headline, body, cta, link, image_path, color, is_on, sort_order')
+    .order('sort_order')
+    .then(({ data, error }) => {
+      db.billboards = error || !data ? BILLBOARDS : data.filter((b) => b.is_on).map(mapBillboard)
+      changed()
+    })
   const [stalls, shops] = await Promise.all([
     supabase.from('stalls').select('id, tier, is_bookable'),
     supabase
@@ -486,6 +508,14 @@ export function getShops() {
   // shops saved on this device when there is no database.
   const own = db.status === 'off' ? readOwnShops() : []
   return [...SEED_SHOPS.map((s) => ({ ...s, sample: true })), ...own]
+}
+
+// What the billboards in the 3D market show right now.
+// (Nothing until the database answers, so a board an admin switched off
+// never flashes up; the built-in ones if the database can't be reached.)
+export function getBillboards() {
+  if (db.billboards) return db.billboards
+  return db.status === 'off' ? BILLBOARDS : []
 }
 
 export function getShop(shopId) {

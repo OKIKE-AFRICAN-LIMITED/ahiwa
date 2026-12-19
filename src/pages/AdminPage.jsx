@@ -9,11 +9,14 @@ import {
   loadAdminData,
   reviewSection,
   reviewStreetName,
+  setBillboardPicture,
   setShopStatus,
+  updateBillboard,
   updateStall,
   updateStreet,
   waitlistCsv,
 } from '../lib/admin.js'
+import { BILLBOARD_SPOTS, SHOP_COLORS } from '../data/market.js'
 
 const TABS = [
   ['overview', 'Overview'],
@@ -21,6 +24,7 @@ const TABS = [
   ['shops', 'Shops'],
   ['stalls', 'Stalls'],
   ['streets', 'Streets'],
+  ['billboards', 'Billboards'],
   ['people', 'People'],
   ['waitlist', 'Waitlist'],
 ]
@@ -163,6 +167,7 @@ function AdminHome({ email }) {
       {data && tab === 'shops' && <Shops shops={data.shops} people={people} act={act} />}
       {data && tab === 'stalls' && <Stalls data={data} people={people} act={act} />}
       {data && tab === 'streets' && <Streets data={data} act={act} />}
+      {data && tab === 'billboards' && <Billboards boards={data.billboards} act={act} />}
       {data && tab === 'people' && <People people={data.people} shops={data.shops} />}
       {data && tab === 'waitlist' && <Waitlist rows={data.waitlist} />}
 
@@ -576,6 +581,154 @@ function StreetRow({ street, section, live, act }) {
         >
           Save price
         </button>
+      </form>
+    </li>
+  )
+}
+
+// ---------- billboards ----------
+
+const SPOT_NAMES = {
+  'hall-west': 'Main hall, left side',
+  'hall-east': 'Main hall, right side',
+  'street-north': 'Second Street, north side',
+  'street-south': 'Second Street, south side',
+  'street-end': 'End of Second Street',
+}
+
+function Billboards({ boards, act }) {
+  const known = new Set(BILLBOARD_SPOTS.map((s) => s.id))
+  return (
+    <>
+      <p className="muted small">
+        Five boards stand above the stalls. For now they show Ahiwa and OKIKE promotions. Change the words or put up a
+        picture; a picture is cropped to the board’s shape, twice as wide as it is tall. Shoppers who tap a board with a
+        link go to that page.
+      </p>
+      <ul className="manage-list">
+        {boards
+          .filter((b) => known.has(b.id))
+          .map((b) => (
+            <BillboardRow key={b.id} board={b} act={act} />
+          ))}
+      </ul>
+    </>
+  )
+}
+
+function BillboardRow({ board, act }) {
+  const [form, setForm] = useState({
+    headline: board.headline,
+    body: board.body,
+    cta: board.cta,
+    link: board.link ?? '',
+    color: board.color,
+  })
+  const [busy, setBusy] = useState(false)
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const name = SPOT_NAMES[board.id] ?? board.id
+  const run = async (fn, done) => {
+    setBusy(true)
+    await act(fn, done)
+    setBusy(false)
+  }
+  const changed =
+    form.headline !== board.headline ||
+    form.body !== board.body ||
+    form.cta !== board.cta ||
+    form.link !== (board.link ?? '') ||
+    form.color !== board.color
+
+  return (
+    <li className="card admin__stall">
+      <div className="card__row">
+        <div>
+          <strong>{name}</strong>
+          <span className={`admin__pill ${board.is_on ? 'admin__pill--premium' : ''}`}>{board.is_on ? 'showing' : 'off'}</span>
+        </div>
+        <button
+          type="button"
+          className={`btn btn--small ${board.is_on ? 'btn--ghost' : ''}`}
+          disabled={busy}
+          onClick={() => run(() => updateBillboard(board.id, { isOn: !board.is_on }), `${name} board is now ${board.is_on ? 'off' : 'showing'}.`)}
+        >
+          {board.is_on ? 'Switch off' : 'Switch on'}
+        </button>
+      </div>
+      <div className="admin__board-preview" style={{ background: form.color }}>
+        {board.imageUrl ? (
+          <img src={board.imageUrl} alt="" />
+        ) : (
+          <>
+            <strong>{form.headline || 'Headline'}</strong>
+            <span>{form.body}</span>
+            {form.cta && <em>{form.cta}</em>}
+          </>
+        )}
+      </div>
+      <form
+        className="admin__board-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(() => updateBillboard(board.id, form), `${name} board saved.`)
+        }}
+      >
+        <label className="admin__note">
+          Headline
+          <input value={form.headline} maxLength={40} onChange={set('headline')} />
+        </label>
+        <label className="admin__note">
+          Text
+          <input value={form.body} maxLength={90} onChange={set('body')} />
+        </label>
+        <label className="admin__note">
+          Bottom line <span className="muted">(for example a web address)</span>
+          <input value={form.cta} maxLength={40} onChange={set('cta')} />
+        </label>
+        <label className="admin__note">
+          Link when tapped <span className="muted">(optional, starts with https://)</span>
+          <input type="url" inputMode="url" value={form.link} maxLength={300} onChange={set('link')} />
+        </label>
+        <div className="swatches" role="radiogroup" aria-label="Board colour">
+          {[...new Set([board.color, ...SHOP_COLORS, '#1b1410', '#9a3412'])].map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={form.color === c}
+              aria-label={c}
+              className={`swatch ${form.color === c ? 'swatch--picked' : ''}`}
+              style={{ background: c }}
+              onClick={() => setForm({ ...form, color: c })}
+            />
+          ))}
+        </div>
+        <div className="row">
+          <button type="submit" className="btn btn--small" disabled={busy || !changed}>Save words</button>
+          <label className="btn btn--ghost btn--small file-btn">
+            {board.imageUrl ? 'Change picture' : 'Use a picture'}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) run(() => setBillboardPicture(board.id, file), `${name} board now shows your picture.`)
+              }}
+            />
+          </label>
+          {board.imageUrl && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              disabled={busy}
+              onClick={() => run(() => updateBillboard(board.id, { imagePath: '' }), `${name} board shows its words again.`)}
+            >
+              Remove picture
+            </button>
+          )}
+        </div>
       </form>
     </li>
   )

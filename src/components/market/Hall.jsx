@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, SQUARE, UMBRELLAS } from '../../data/market.js'
+import { HALL, SQUARE, STREET_B, UMBRELLAS } from '../../data/market.js'
 import {
   gateTexture,
   groundTexture,
@@ -29,6 +29,10 @@ export default function Hall({ decor = true }) {
   const paving = useMemo(() => pavingTexture(), [])
   const wall = useMemo(() => wallTexture(), [])
   const mural = useMemo(() => muralTexture(), [])
+  const eastFence = [
+    [backZ, STREET_B.z - STREET_B.openingHalf],
+    [STREET_B.z + STREET_B.openingHalf, entranceZ],
+  ]
 
   return (
     <group>
@@ -50,10 +54,14 @@ export default function Hall({ decor = true }) {
         </mesh>
       ))}
 
-      {/* painted fence walls */}
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[(side * width) / 2, WALL_H / 2, midZ]} receiveShadow>
-          <boxGeometry args={[0.3, WALL_H, length]} />
+      {/* painted fence walls; the east one has an opening onto Second Street */}
+      <mesh position={[-width / 2, WALL_H / 2, midZ]} receiveShadow>
+        <boxGeometry args={[0.3, WALL_H, length]} />
+        <meshStandardMaterial map={wall} />
+      </mesh>
+      {eastFence.map(([z1, z2]) => (
+        <mesh key={z1} position={[width / 2, WALL_H / 2, (z1 + z2) / 2]} receiveShadow>
+          <boxGeometry args={[0.3, WALL_H, z2 - z1]} />
           <meshStandardMaterial map={wall} />
         </mesh>
       ))}
@@ -422,8 +430,10 @@ function Bunting() {
 // Shade trees and palms beyond the fence.
 function Trees() {
   const spots = [
-    [-16, -30], [-16, -16], [-16, -4], [-16, 9], [16, -26], [16, -12], [16, 2], [16, 15], [-6, -40], [7, -40],
+    [-16, -30], [-16, -16], [-16, -4], [-16, 9], [16, -10], [16, 2], [16, 15], [-6, -40], [7, -40],
     [-14, 27], [14, 27],
+    // beyond Second Street's fences
+    [20, -40], [33, -40.5], [45, -40], [52, -30], [51, -20], [27, -12], [40, -12],
   ]
   return (
     <group>

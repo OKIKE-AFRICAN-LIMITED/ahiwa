@@ -7,9 +7,9 @@ import SearchSheet from '../components/SearchSheet.jsx'
 import SoundButton from '../components/SoundButton.jsx'
 import SampleBadge from '../components/SampleBadge.jsx'
 import WelcomeOverlay from '../components/WelcomeOverlay.jsx'
-import { HALL } from '../data/market.js'
+import { HALL, STREET_B, standingSpot } from '../data/market.js'
 import { detectQuality } from '../lib/quality.js'
-import { getSlots } from '../lib/store.js'
+import { getBillboards, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 import { loadMarketScene } from '../lib/preload.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
@@ -21,12 +21,6 @@ const MarketScene = lazy(loadMarketScene)
 
 const NEAR = 4.5 // metres
 
-// Where a shopper stands to face a stall, just off the walkway.
-function standingSpot(slot) {
-  const left = slot.side === 'left'
-  return { x: slot.x + (left ? 4 : -4), z: slot.z, yaw: left ? Math.PI / 2 : -Math.PI / 2 }
-}
-
 export default function MarketPage() {
   usePageTitle('')
   const navigate = useNavigate()
@@ -34,9 +28,12 @@ export default function MarketPage() {
   const version = useMarket()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const slots = useMemo(() => getSlots(), [version])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const billboards = useMemo(() => getBillboards(), [version])
   const quality = useMemo(() => detectQuality(), [])
   const inputRef = useRef({ x: 0, y: 0 })
   const [nearest, setNearest] = useState(null)
+  const [place, setPlace] = useState(HALL.name)
   const [searchOpen, setSearchOpen] = useState(false)
   const [ready, setReady] = useState(false)
   const handleReady = useCallback(() => setReady(true), [])
@@ -63,6 +60,7 @@ export default function MarketPage() {
       }
     }
     setNearest((prev) => (prev?.id === best?.id && prev?.shop === best?.shop ? prev : best))
+    setPlace(x > STREET_B.startX ? STREET_B.name : HALL.name)
   }
 
   const openSlot = (slot) => {
@@ -107,6 +105,7 @@ export default function MarketPage() {
         <Suspense fallback={null}>
           <MarketScene
             slots={slots}
+            billboards={billboards}
             quality={quality}
             inputRef={inputRef}
             teleport={teleport}
@@ -129,7 +128,7 @@ export default function MarketPage() {
 
       <header className="market__bar" onPointerDown={(e) => e.stopPropagation()}>
         <Brand />
-        <span className="market__hall">{HALL.name}</span>
+        <span className="market__hall">{place}</span>
         <button type="button" className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search the market" title="Search">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="6" stroke="currentColor" strokeWidth="2.2" fill="none" />

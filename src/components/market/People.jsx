@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SQUARE, UMBRELLAS } from '../../data/market.js'
+import { SQUARE, STREET_B, UMBRELLAS, facing } from '../../data/market.js'
 import { blobTexture } from './textures.js'
 
 // Shoppers, sellers and hawkers made of simple shapes: legs, a wrapper or
@@ -41,6 +41,23 @@ function buildLoop() {
   return { curve, length: curve.getLength() }
 }
 
+// Second Street's loop: from the square out along one side of the street, a
+// turn at the far end, and back along the other side.
+function buildStreetLoop() {
+  const { z, startX, endX } = STREET_B
+  const far = endX - 3
+  const pts = [
+    new THREE.Vector3(startX - 2.5, 0, z - 1.2),
+    new THREE.Vector3(far, 0, z - 1.2),
+    new THREE.Vector3(far + 1.2, 0, z),
+    new THREE.Vector3(far, 0, z + 1.2),
+    new THREE.Vector3(startX - 2.5, 0, z + 1.2),
+    new THREE.Vector3(startX - 3.7, 0, z),
+  ]
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.2)
+  return { curve, length: curve.getLength() }
+}
+
 function makePeople(slots, count) {
   const rand = seeded(13)
   const pick = (arr) => arr[Math.floor(rand() * arr.length)]
@@ -64,20 +81,27 @@ function makePeople(slots, count) {
   // sellers behind the counters of shops
   slots.forEach((slot) => {
     if (!slot.shop) return
-    const dir = slot.side === 'left' ? 1 : -1
-    person({ kind: 'seller', x: slot.x + dir * 0.25, z: slot.z + (rand() - 0.5) * 1.2, yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2 })
+    const f = facing(slot)
+    const along = (rand() - 0.5) * 1.2 // somewhere along the counter
+    person({ kind: 'seller', x: slot.x + f.x * 0.25 + f.z * along, z: slot.z + f.z * 0.25 - f.x * along, yaw: slot.rotationY })
   })
   // traders under the umbrellas in the square
   UMBRELLAS.forEach((u) => person({ kind: 'seller', x: u.x, z: u.z - 0.75, yaw: 0 }))
-  // walkers on the loop, a few carrying trays on their heads
-  for (let i = 0; i < 12; i++) {
+  // a few walkers on Second Street
+  for (let i = 0; i < 5; i++) {
+    person({ kind: 'walk', route: 1, offset: i / 5 + rand() * 0.05, lane: (rand() - 0.5) * 0.6, tray: i === 2, trayColor: pick(TRAY) })
+  }
+  // walkers on the main loop, a few carrying trays on their heads (every other
+  // one first, so phones with a smaller crowd still spread them round the loop)
+  for (const i of [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11]) {
     person({ kind: 'walk', offset: i / 12 + rand() * 0.03, lane: (rand() - 0.5) * 0.7, tray: i % 4 === 1, trayColor: pick(TRAY) })
   }
   // browsers in front of stalls
   slots.forEach((slot, i) => {
     if (!slot.shop && i % 2) return
-    const dir = slot.side === 'left' ? 1 : -1
-    person({ kind: 'stand', x: slot.x + dir * 3.05, z: slot.z + (rand() - 0.5) * 2.2, yaw: dir > 0 ? -Math.PI / 2 : Math.PI / 2 })
+    const f = facing(slot)
+    const along = (rand() - 0.5) * 2.2
+    person({ kind: 'stand', x: slot.x + f.x * 3.05 + f.z * along, z: slot.z + f.z * 3.05 - f.x * along, yaw: slot.rotationY + Math.PI })
   })
   // people chatting in the square, in pairs facing each other
   const chats = [
@@ -122,7 +146,7 @@ function box(out, x, y, z, w, h, d) {
 export default function People({ slots, count = 20, blobShadows = false }) {
   const refs = useRef({})
   const blobs = useRef()
-  const loop = useMemo(() => buildLoop(), [])
+  const loops = useMemo(() => [buildLoop(), buildStreetLoop()], [])
   const people = useMemo(() => makePeople(slots, count), [slots, count])
   const blob = useMemo(() => blobTexture(), [])
 
@@ -139,6 +163,7 @@ export default function People({ slots, count = 20, blobShadows = false }) {
       let lean = 0
 
       if (p.kind === 'walk') {
+        const loop = loops[p.route ?? 0]
         const u = (p.offset + (t * p.speed) / loop.length) % 1
         loop.curve.getPointAt(u, pos)
         loop.curve.getTangentAt(u, tangent)
