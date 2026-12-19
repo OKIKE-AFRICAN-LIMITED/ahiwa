@@ -13,14 +13,16 @@ import {
   PALMS,
   PAVING,
   PLAZAS,
+  STREET_EDGES,
   STRING_LIGHTS,
+  VERGE,
   outsideDistance,
 } from '../../data/market.js'
 import { glow } from './glow.js'
 import { MODELS, useModelParts, waterFallMaterial, waterPoolMaterial } from './models.js'
 import { Bench, Palm, ShadeTree } from './Hall.jsx'
 import { useRawTexture, useSurface } from './surfaces.js'
-import { paintedWallTexture, pillarTexture, streetSignTexture, worldUV } from './textures.js'
+import { grassTexture, paintedWallTexture, pillarTexture, streetSignTexture, worldUV } from './textures.js'
 
 const WALL_H = 2.6
 const FLAG_COLORS = ['#f4c542', '#c2410c', '#fbf3e4', '#15803d', '#be185d', '#0369a1']
@@ -37,6 +39,7 @@ export default function Streets({ decor = true }) {
       <Ground />
       <Fences decor={decor} />
       <Paving />
+      <Verges />
       {ARCHES.map((a) => (
         <Arch key={a.street} {...a} decor={decor} />
       ))}
@@ -251,6 +254,49 @@ function useInstances(ref, items, set) {
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }, [ref, items, set])
+}
+
+// Along both sides of every paved street: a stone kerb, a strip of grass
+// (the short lamps stand on it), a low edge and a paved sidewalk out to the
+// stall fronts. Three merged meshes for the whole market.
+function Verges() {
+  const pavers = useSurface('pavers')
+  const grass = useMemo(() => grassTexture(), [])
+  const { kerbs, lawn, walks } = useMemo(() => {
+    const kerbs = []
+    const lawn = []
+    const walks = []
+    const { kerb, grass: g, edge, walk } = VERGE
+    for (const e of STREET_EDGES) {
+      const len = e.a1 - e.a0
+      const midA = (e.a0 + e.a1) / 2
+      const piece = (from, to, h, y, list, flat) => {
+        const across = to - from
+        const c = e.c + e.out * (from + across / 2)
+        const geo = flat ? new THREE.PlaneGeometry(e.alongX ? len : across, e.alongX ? across : len).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(e.alongX ? len : across, h, e.alongX ? across : len)
+        geo.translate(e.alongX ? midA : c, y, e.alongX ? c : midA)
+        list.push(flat ? worldUV(geo, 2) : worldUV(geo, 2.5))
+      }
+      piece(0, kerb, 0.1, 0.04, kerbs)
+      piece(kerb, kerb + g, 0, 0.045, lawn, true)
+      piece(kerb + g, kerb + g + edge, 0.09, 0.035, kerbs)
+      piece(kerb + g + edge, kerb + g + edge + walk, 0.06, 0.02, walks)
+    }
+    return { kerbs: mergeGeometries(kerbs.map((k) => k.toNonIndexed())), lawn: mergeGeometries(lawn.map((k) => k.toNonIndexed())), walks: mergeGeometries(walks.map((k) => k.toNonIndexed())) }
+  }, [])
+  return (
+    <group>
+      <mesh geometry={kerbs} receiveShadow castShadow>
+        <meshStandardMaterial color="#9a8a74" roughness={0.9} />
+      </mesh>
+      <mesh geometry={lawn} receiveShadow>
+        <meshStandardMaterial map={grass} roughness={1} />
+      </mesh>
+      <mesh geometry={walks} receiveShadow>
+        <meshStandardMaterial {...pavers} color="#efe3d0" roughness={0.9} />
+      </mesh>
+    </group>
+  )
 }
 
 // Strings of little flags across the streets, fence to fence.

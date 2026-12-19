@@ -715,3 +715,35 @@ export function worldUV(geo, size) {
   uv.needsUpdate = true
   return geo
 }
+
+// Short grass for the verges: a green base with thousands of little blades in
+// lighter and darker greens, tiling seamlessly.
+export function grassTexture() {
+  return canvasTexture(
+    'grass',
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#5c8a2e'
+      ctx.fillRect(0, 0, w, h)
+      let s = 11
+      const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
+      const greens = ['#6f9e36', '#4f7a26', '#7fae42', '#58852b', '#8cb84d', '#466e22']
+      for (let i = 0; i < 2600; i++) {
+        const x = rand() * w
+        const y = rand() * h
+        const len = 3 + rand() * 6
+        const lean = (rand() - 0.5) * 3
+        ctx.strokeStyle = greens[Math.floor(rand() * greens.length)]
+        ctx.lineWidth = 1 + rand()
+        for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) {
+          ctx.beginPath()
+          ctx.moveTo(x + dx, y + dy)
+          ctx.lineTo(x + dx + lean, y + dy - len)
+          ctx.stroke()
+        }
+      }
+    },
+    [1, 1],
+  )
+}

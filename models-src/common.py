@@ -67,13 +67,13 @@ def uv_cyl(obj):
             a = math.atan2(v.y, v.x) / (2 * math.pi) + 0.5
             uv[li].uv = (a * 4, v.z + math.hypot(v.x, v.y) * 0.5)
 
-def box(name, size, loc, material=None, bevel=0.0):
+def box(name, size, loc, material=None, bevel=0.0, segs=1):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
     o = bpy.context.active_object; o.name = name
     o.scale = size
     bpy.ops.object.transform_apply(scale=True)
     if bevel:
-        md = o.modifiers.new('bevel', 'BEVEL'); md.width = bevel; md.segments = 2
+        md = o.modifiers.new('bevel', 'BEVEL'); md.width = bevel; md.segments = segs
     if material: o.data.materials.append(material)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.cube_project(cube_size=1.0); bpy.ops.object.mode_set(mode='OBJECT')
@@ -186,3 +186,20 @@ def render_stone(mname, color, scale=8, bumpk=0.3):
     nt.links.new(noise.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
     bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = bumpk
     nt.links.new(noise.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
+
+def beam(name, a, b, t, material=None):
+    """A square beam of thickness t from point a to point b (Blender coords), made in the mesh itself."""
+    a = Vector(a); b = Vector(b); d = (b - a); L = d.length; d.normalize()
+    up = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))
+    s1 = d.cross(up).normalized() * (t / 2); s2 = d.cross(s1).normalized() * (t / 2)
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    vs = [bm.verts.new(p + o) for p in (a, b) for o in (s1 + s2, s1 - s2, -s1 - s2, -s1 + s2)]
+    for f in [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]:
+        bm.faces.new([vs[i] for i in f])
+    bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me))
+    if material: me.materials.append(material)
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.cube_project(cube_size=1.0); bpy.ops.object.mode_set(mode='OBJECT')
+    return o

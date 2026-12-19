@@ -175,9 +175,42 @@ export const LAMPS = [
   ]),
 ]
 
+// Each side of each paved street: a kerb, a grass verge with short lamps on
+// it, and a sidewalk out to the stall fronts. These are the pieces along one
+// side, cut short where they would run into a plaza or the hall.
+export const VERGE = { kerb: 0.15, grass: 1.0, edge: 0.1, walk: 1.35 }
+export const STREET_EDGES = PAVING.flatMap((p) => {
+  const alongX = p.x2 - p.x1 > p.z2 - p.z1
+  const [a0, a1] = alongX ? [p.x1, p.x2] : [p.z1, p.z2]
+  const sides = alongX
+    ? [{ c: p.z1, out: -1 }, { c: p.z2, out: 1 }]
+    : [{ c: p.x1, out: -1 }, { c: p.x2, out: 1 }]
+  return sides.flatMap(({ c, out }) => {
+    const mid = c + out * (VERGE.kerb + VERGE.grass / 2)
+    const at = (a) => (alongX ? { x: a, z: mid } : { x: mid, z: a })
+    const blocked = (a) => {
+      const q = at(a)
+      if (Math.abs(q.x) < HALL.width / 2 + 0.6) return true // the hall, and the road to its gate
+      return PLAZAS.some((pl) => Math.hypot(q.x - pl.x, q.z - pl.z) < pl.r + 0.4)
+    }
+    const runs = []
+    let start = null
+    for (let a = a0; a <= a1 + 1e-6; a += 0.25) {
+      const free = !blocked(a)
+      if (free && start === null) start = a
+      if ((!free || a + 0.25 > a1 + 1e-6) && start !== null) {
+        const end = free ? a : a - 0.25
+        if (end - start > 1.5) runs.push({ alongX, c, out, a0: start, a1: end })
+        start = null
+      }
+    }
+    return runs
+  })
+})
+
 // Short lamps standing round the fountain, the lantern tree and the baobab,
 // set between the benches.
-export const BOLLARDS = [
+const PLAZA_BOLLARDS = [
   { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 1.7 },
   { x: LANTERN_TREE.x, z: LANTERN_TREE.z, r: LANTERN_TREE.seat + 1.5 },
   { x: BAOBAB.x, z: BAOBAB.z, r: BAOBAB.seat + 1.5 },
@@ -187,6 +220,23 @@ export const BOLLARDS = [
     return { x: c.x + Math.cos(a) * c.r, z: c.z + Math.sin(a) * c.r }
   }),
 )
+
+// Short lamps along the grass verges, about every five metres, kept clear of
+// the tall street lamps.
+const VERGE_BOLLARDS = STREET_EDGES.flatMap((e) => {
+  const mid = e.c + e.out * (VERGE.kerb + VERGE.grass / 2)
+  const list = []
+  const n = Math.max(1, Math.round((e.a1 - e.a0) / 5))
+  for (let i = 0; i <= n; i++) {
+    const a = e.a0 + 0.6 + ((e.a1 - e.a0 - 1.2) * i) / n
+    const q = e.alongX ? { x: a, z: mid } : { x: mid, z: a }
+    if (LAMPS.some((l) => Math.hypot(l.x - q.x, l.z - q.z) < 1.6)) continue
+    list.push(q)
+  }
+  return list
+})
+
+export const BOLLARDS = [...PLAZA_BOLLARDS, ...VERGE_BOLLARDS]
 
 // Round things the shopper can't walk through: { x, z, r } in metres.
 export const OBSTACLES = [

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import Goods from './Goods.jsx'
 import StallFront from './StallFront.jsx'
 import { glow as glowRef } from './glow.js'
+import { MODELS, useModelParts } from './models.js'
 import { useSurface } from './surfaces.js'
 import { fabricTexture, plankSignTexture, productCardTexture, valanceTexture, woodTexture } from './textures.js'
 import { formatPrice } from '../../lib/store.js'
@@ -37,15 +38,6 @@ function getAwningGeometry() {
   g.computeVertexNormals()
   awningGeometry = g
   return g
-}
-
-function Post({ x, z, height, wood }) {
-  return (
-    <mesh position={[x, 0.16 + height / 2, z]} castShadow>
-      <boxGeometry args={[0.14, height, 0.14]} />
-      <meshStandardMaterial {...wood} />
-    </mesh>
-  )
 }
 
 // The shop's own products on the back wall: the seller's photo, or the name,
@@ -95,6 +87,29 @@ function ShelfProducts({ shop, detail }) {
   )
 }
 
+// The stall's frame from the Blender model. The crates and sacks under the
+// back shelf are only drawn for stalls close to the shopper.
+function StallFrame({ detail, postWood, counterWood, shop }) {
+  const parts = useModelParts(MODELS.stallFrame)
+  const looks = {
+    concrete: { color: '#b8aa98', roughness: 0.95 },
+    wood_post: { ...postWood },
+    wood_trim: { ...postWood, color: '#9a7a5c' },
+    wood_counter: { ...counterWood, color: shop ? '#ffffff' : '#d6d0c8' },
+    wood_crate: { color: '#c9a06a', roughness: 0.9 },
+    sack: { color: '#cdb58a', roughness: 1 },
+  }
+  return Object.entries(looks).flatMap(([name, look]) =>
+    (parts[name] ?? [])
+      .filter((p) => detail || p.object !== 'stall_detail')
+      .map((p) => (
+        <mesh key={name + p.node} geometry={p.geometry} castShadow={name !== 'concrete'} receiveShadow>
+          <meshStandardMaterial {...look} />
+        </mesh>
+      )),
+  )
+}
+
 // One stall: a wooden frame with plank walls, a sagging striped cloth awning,
 // a painted signboard with the shop's name, and its products on show.
 export default function Stall({ slot, highlighted, onSelect, detail = true }) {
@@ -125,7 +140,6 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
   }
 
   const slope = Math.atan2(BACK_TOP - FRONT_TOP, FRONT_Z - BACK_Z)
-  const sideBeamLen = Math.hypot(BACK_TOP - FRONT_TOP, FRONT_Z - BACK_Z)
 
   return (
     <group position={[slot.x, 0, slot.z]} rotation-y={slot.rotationY}>
@@ -137,35 +151,9 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         }}
         onPointerOut={() => setHovered(false)}
       >
-        {/* raised concrete platform */}
-        <mesh position={[0, 0.08, 0.1]} receiveShadow>
-          <boxGeometry args={[4.6, 0.16, 3]} />
-          <meshStandardMaterial color="#b8aa98" />
-        </mesh>
-
-        {/* frame: four posts, beams along the top */}
-        <Post x={-POST_X} z={BACK_Z} height={BACK_TOP - 0.16} wood={postWood} />
-        <Post x={POST_X} z={BACK_Z} height={BACK_TOP - 0.16} wood={postWood} />
-        <Post x={-POST_X} z={FRONT_Z} height={FRONT_TOP - 0.16} wood={postWood} />
-        <Post x={POST_X} z={FRONT_Z} height={FRONT_TOP - 0.16} wood={postWood} />
-        <mesh position={[0, FRONT_TOP, FRONT_Z]} castShadow>
-          <boxGeometry args={[W, 0.14, 0.14]} />
-          <meshStandardMaterial {...postWood} />
-        </mesh>
-        <mesh position={[0, BACK_TOP, BACK_Z]}>
-          <boxGeometry args={[W, 0.14, 0.14]} />
-          <meshStandardMaterial {...postWood} />
-        </mesh>
-        {[-POST_X, POST_X].map((x) => (
-          <mesh
-            key={x}
-            position={[x, (BACK_TOP + FRONT_TOP) / 2, (BACK_Z + FRONT_Z) / 2]}
-            rotation-x={slope}
-          >
-            <boxGeometry args={[0.12, 0.12, sideBeamLen]} />
-            <meshStandardMaterial {...postWood} />
-          </mesh>
-        ))}
+        {/* the frame, modelled in Blender: platform and step, posts on base
+            blocks with braces, beams, and the panelled counter */}
+        <StallFrame detail={detail} postWood={postWood} counterWood={counterWood} shop={shop} />
 
         {/* plank back wall */}
         <mesh position={[0, 1.62, BACK_Z + 0.02]} castShadow receiveShadow>
@@ -193,11 +181,7 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
             </mesh>
           ))}
 
-        {/* plank counter with a cloth in the shop's colour */}
-        <mesh position={[0, 0.55, 0.9]} castShadow receiveShadow>
-          <boxGeometry args={[4, 0.95, 0.8]} />
-          <meshStandardMaterial {...counterWood} color={shop ? '#ffffff' : '#d6d0c8'} />
-        </mesh>
+        {/* the counter top, with a cloth in the shop's colour */}
         <mesh position={[0, 1.035, 0.9]}>
           <boxGeometry args={[4.12, 0.05, 0.9]} />
           <meshStandardMaterial {...postWood} />

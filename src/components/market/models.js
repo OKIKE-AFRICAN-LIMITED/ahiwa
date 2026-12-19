@@ -10,6 +10,7 @@ export const MODELS = {
   streetLamp: '/models/street-lamp.glb',
   bollard: '/models/bollard-lamp.glb',
   paperLantern: '/models/paper-lantern.glb',
+  stallFrame: '/models/stall-frame.glb',
 }
 
 // A model's meshes as plain geometries, keyed by the name of the material each
@@ -25,7 +26,10 @@ export function useModelParts(url, turn = 0) {
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld)
       if (turn) g.rotateY(turn)
       const name = o.material?.name?.replace(/\.\d+$/, '') || 'default'
-      ;(byMaterial[name] ??= []).push({ node: o.name, geometry: g })
+      // the Blender object it came from: the top-level node above it
+      let top = o
+      while (top.parent && top.parent !== scene) top = top.parent
+      ;(byMaterial[name] ??= []).push({ node: o.name, object: top.name, geometry: g })
     })
     return byMaterial
   }, [scene, turn])

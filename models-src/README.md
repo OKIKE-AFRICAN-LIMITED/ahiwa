@@ -5,7 +5,9 @@ Python module (`pip install bpy`), no hand editing:
 
     python fountain.py     # fountain.glb and a test picture
     python lamps.py        # street-lamp.glb, bollard-lamp.glb, paper-lantern.glb
-    python showcase1.py day|dusk   # pictures of the set together
+    python showcase1.py day|dusk   # pictures of set 1 together
+    python stall.py        # stall-frame.glb (platform, posts, braces, counter, crates)
+    python showcase2.py    # a picture of a street with stalls, verges and lamps
 
 They write to `out/` beside the scripts (change the paths at the top if needed).
 Each model keeps a material name per part (stone, water, water_fall,
