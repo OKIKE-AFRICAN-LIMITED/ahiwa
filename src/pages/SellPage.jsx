@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import Brand from '../components/Brand.jsx'
-import SiteFooter from '../components/SiteFooter.jsx'
+import AccountShell from '../components/AccountShell.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
 import SetPasswordCard from '../components/SetPasswordCard.jsx'
@@ -25,9 +24,7 @@ export default function SellPage() {
   }
 
   return (
-    <main className="page">
-      <Brand />
-      <h1>Sell on Ahiwa</h1>
+    <AccountShell title={seller ? 'Overview' : 'Sell on Ahiwa'}>
       {auth.recovery && <SetPasswordCard recovery onDone={passwordDone} />}
       {passwordSaved && seller && (
         <p className="saved">Password saved. Next time, sign in with your email and this password.</p>
@@ -45,6 +42,20 @@ export default function SellPage() {
         </>
       ) : (
         <>
+          <ul className="stat-tiles">
+            <li>
+              <strong>{shops.length}</strong>
+              <span>{shops.length === 1 ? 'Shop' : 'Shops'}</span>
+            </li>
+            <li>
+              <strong>{shops.reduce((n, s) => n + s.products.length, 0)}</strong>
+              <span>Products on show</span>
+            </li>
+            <li>
+              <strong>{freeStalls}</strong>
+              <span>Free stalls left</span>
+            </li>
+          </ul>
           <section className="card">
             <div className="card__row">
               <div>
@@ -118,9 +129,10 @@ export default function SellPage() {
           )}
         </>
       )}
-      <Link to="/" className="btn btn--ghost">Back to the market</Link>
-      <SiteFooter />
-    </main>
+      {!seller && (
+        <Link to="/" className="btn btn--ghost">Back to the market</Link>
+      )}
+    </AccountShell>
   )
 }
 

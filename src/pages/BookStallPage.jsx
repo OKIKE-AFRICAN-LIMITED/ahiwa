@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import Brand from '../components/Brand.jsx'
-import SiteFooter from '../components/SiteFooter.jsx'
+import AccountShell from '../components/AccountShell.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
 import { CATEGORIES, SHOP_COLORS, STREETS } from '../data/market.js'
@@ -51,9 +50,7 @@ export default function BookStallPage() {
   }
 
   return (
-    <main className="page">
-      <Brand />
-      <h1>Book a stall</h1>
+    <AccountShell title="Book a stall">
       <p className="muted">
         Basic stalls are free while Ahiwa launches. Premium spots by the entrance and the main walkway open later as
         paid spots.
@@ -154,8 +151,9 @@ export default function BookStallPage() {
         </>
       )}
 
-      <Link to="/" className="btn btn--ghost">Back to the market</Link>
-      <SiteFooter />
-    </main>
+      {!seller && (
+        <Link to="/" className="btn btn--ghost">Back to the market</Link>
+      )}
+    </AccountShell>
   )
 }

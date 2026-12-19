@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
+import AccountShell from '../components/AccountShell.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import ProductForm from '../components/ProductForm.jsx'
@@ -63,8 +64,7 @@ export default function ManageShopPage() {
   }
 
   return (
-    <main className="page">
-      <Brand />
+    <AccountShell title={shop.name} hideHeading>
       <section className="shop-hero" style={{ '--shop': shop.color }}>
         <span className="tag">Your shop · Stall {shop.slotId}</span>
         <h1>{shop.name}</h1>
@@ -165,8 +165,7 @@ export default function ManageShopPage() {
         <Link to="/sell" className="btn btn--ghost">Your seller page</Link>
         <Link to={`/?stall=${shop.slotId}`} className="btn btn--ghost">See your stall</Link>
       </div>
-      <SiteFooter />
-    </main>
+    </AccountShell>
   )
 }
 

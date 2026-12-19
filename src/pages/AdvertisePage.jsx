@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Brand from '../components/Brand.jsx'
+import AccountShell from '../components/AccountShell.jsx'
 import SellerSignUp from '../components/SellerSignUp.jsx'
-import SiteFooter from '../components/SiteFooter.jsx'
 import { BILLBOARD_SPOTS } from '../data/market.js'
 import { billboardPhoto } from '../lib/image.js'
 import {
@@ -67,9 +66,7 @@ export default function AdvertisePage() {
   }, [auth.remote, auth.ready, seller?.id, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <main className="page">
-      <Brand />
-      <h1>Advertise on a billboard</h1>
+    <AccountShell title={seller ? 'Billboards' : 'Advertise on a billboard'}>
       <p className="muted">
         Put your business on one of the big boards in the 3D market. Pick a board and the days you want, upload your
         design, and Ahiwa checks it and agrees the price with you on WhatsApp. It goes up once it’s approved and paid.
@@ -89,11 +86,12 @@ export default function AdvertisePage() {
         </>
       )}
 
-      <p className="small">
-        <Link to="/">Back to the market</Link>
-      </p>
-      <SiteFooter />
-    </main>
+      {!seller && (
+        <p className="small">
+          <Link to="/">Back to the market</Link>
+        </p>
+      )}
+    </AccountShell>
   )
 }
 
