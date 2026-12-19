@@ -175,6 +175,19 @@ export const LAMPS = [
   ]),
 ]
 
+// Short lamps standing round the fountain, the lantern tree and the baobab,
+// set between the benches.
+export const BOLLARDS = [
+  { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 1.7 },
+  { x: LANTERN_TREE.x, z: LANTERN_TREE.z, r: LANTERN_TREE.seat + 1.5 },
+  { x: BAOBAB.x, z: BAOBAB.z, r: BAOBAB.seat + 1.5 },
+].flatMap((c) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2 + 0.25
+    return { x: c.x + Math.cos(a) * c.r, z: c.z + Math.sin(a) * c.r }
+  }),
+)
+
 // Round things the shopper can't walk through: { x, z, r } in metres.
 export const OBSTACLES = [
   { x: SQUARE.x, z: SQUARE.z, r: SQUARE.seatRadius + 0.35 },
@@ -182,6 +195,7 @@ export const OBSTACLES = [
   { x: -4.1, z: 21.6, r: 0.75 }, // gate pillars
   { x: 4.1, z: 21.6, r: 0.75 },
   ...LAMPS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
+  ...BOLLARDS.map((b) => ({ x: b.x, z: b.z, r: 0.2 })),
   // arch pillars, either side of each opening
   ...ARCHES.flatMap((a) => [
     { x: a.x, z: a.z - a.half, r: 0.6 },
