@@ -363,7 +363,8 @@ export const BILLBOARD_SPOTS = [
   { id: 'street-south', name: 'Second Street, south side', x: 22, z: STREET_B.southZ - 0.6, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
   { id: 'street-end', name: 'Fountain Corner, end of Second Street', x: 65.4, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
   { id: 'lantern-north', name: 'Lantern Street, north side', x: 34, z: 29.4, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
-  { id: 'palm-garden', name: 'Baobab Garden, end of Palm Lane', x: -50, z: -49.4, rotationY: 0, width: 8, height: 4, y: 3.4 },
+  // in the garden's back corner, turned to face up Palm Lane, clear of the baobab
+  { id: 'palm-garden', name: 'Baobab Garden, end of Palm Lane', x: -56, z: -47.6, rotationY: 0.48, width: 8, height: 4, y: 3.4 },
 ]
 
 // What the billboards show when the database can't be reached.

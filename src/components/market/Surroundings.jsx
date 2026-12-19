@@ -173,7 +173,8 @@ function Lamps() {
       bodies.current.setMatrixAt(i, m4)
       glass.current.setMatrixAt(i, m4)
       // a pool of warm light on the ground under the lantern, shown at night
-      pools.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.92, 0.04, l.z + dz * 0.92), lay, s.set(7, 7, 1)))
+      // just above the kerbs, so it never fights the grass and sidewalks for the same depth
+      pools.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.92, 0.1, l.z + dz * 0.92), lay, s.set(7, 7, 1)))
     })
     BOLLARDS.forEach((b, i) => {
       m4.compose(v.set(b.x, 0, b.z), q.identity(), s.set(1, 1, 1))

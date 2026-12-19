@@ -111,6 +111,7 @@ def join(name, objs):
     return o
 
 def export(path, objs):
+    for o in objs: fix_normals(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True,
@@ -203,3 +204,22 @@ def beam(name, a, b, t, material=None):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.cube_project(cube_size=1.0); bpy.ops.object.mode_set(mode='OBJECT')
     return o
+
+def fix_normals(obj):
+    """Point every closed piece's faces outward (lathes drawn top-down came out inside-out)."""
+    if obj.type != 'MESH': return
+    bm = bmesh.new(); bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    seen = set()
+    for f in bm.faces:
+        if f.index in seen: continue
+        island = []; stack = [f]; seen.add(f.index)
+        while stack:
+            g = stack.pop(); island.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen: seen.add(h.index); stack.append(h)
+        edges = {e for g in island for e in g.edges}
+        if all(len(e.link_faces) == 2 for e in edges):
+            bmesh.ops.recalc_face_normals(bm, faces=island)
+    bm.to_mesh(obj.data); bm.free(); obj.data.update()

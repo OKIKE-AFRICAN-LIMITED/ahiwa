@@ -173,8 +173,8 @@ const LOOKS = {
   },
   // moonlight: cool, dim, from high up; the sky's sun sits below the horizon
   night: {
-    sun: '#a9bcff', sunI: 0.38, elev: 0.95, sky: '#2c3d6e', ground: '#1c1410', hemiI: 0.42,
-    fill: '#6f86c9', fillI: 0.28, fog: '#141c33', env: 0.16, glow: 3.6, skyElev: -0.25, night: 1,
+    sun: '#b4c4ff', sunI: 0.55, elev: 0.95, sky: '#3a4d84', ground: '#2a1d16', hemiI: 0.62,
+    fill: '#7f95d6', fillI: 0.4, fog: '#1b2542', env: 0.26, glow: 3.6, skyElev: -0.25, night: 1,
   },
 }
 const TARGET = new THREE.Vector3(3, 0, -10) // the middle of the market

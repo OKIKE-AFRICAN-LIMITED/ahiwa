@@ -99,6 +99,7 @@ export function waterPoolMaterial() {
     },
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       varying vec2 vPos;
       void main() { vPos = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }

@@ -266,7 +266,7 @@ export default function People({ slots, count = 20, blobShadows = false }) {
         r.load?.setMatrixAt(i, zero)
       }
       if (blobShadows && blobs.current) {
-        blobs.current.setMatrixAt(i, part.compose(pos.set(x, 0.025, z), quat.setFromAxisAngle(X, -Math.PI / 2), scl.set(1, 1, 1)))
+        blobs.current.setMatrixAt(i, part.compose(pos.set(x, 0.1, z), quat.setFromAxisAngle(X, -Math.PI / 2), scl.set(1, 1, 1)))
       }
     })
     PARTS.forEach((name) => {
