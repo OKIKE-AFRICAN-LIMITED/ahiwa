@@ -7,7 +7,7 @@ import SearchSheet from '../components/SearchSheet.jsx'
 import SoundButton from '../components/SoundButton.jsx'
 import SampleBadge from '../components/SampleBadge.jsx'
 import WelcomeOverlay from '../components/WelcomeOverlay.jsx'
-import { HALL, STREET_B, standingSpot } from '../data/market.js'
+import { HALL, placeAt, standingSpot } from '../data/market.js'
 import { detectQuality } from '../lib/quality.js'
 import { getBillboards, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
@@ -60,7 +60,7 @@ export default function MarketPage() {
       }
     }
     setNearest((prev) => (prev?.id === best?.id && prev?.shop === best?.shop ? prev : best))
-    setPlace(x > STREET_B.startX ? STREET_B.name : HALL.name)
+    setPlace(placeAt(x, z))
   }
 
   const openSlot = (slot) => {

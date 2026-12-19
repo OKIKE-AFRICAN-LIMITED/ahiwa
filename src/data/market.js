@@ -31,27 +31,147 @@ export const UMBRELLAS = [
 ]
 
 // Second Street: a street of its own that leads off the square through an
-// opening in the hall's east fence, with stalls on both sides.
+// opening in the hall's east fence, with stalls on both sides. At its far end
+// it opens into Fountain Corner, where Lantern Street turns north.
 export const STREET_B = {
   id: 'second-street',
   name: 'Second Street',
   z: -26, // centre line, level with the square
   startX: HALL.width / 2, // the hall's east fence, where the opening is
-  endX: 47, // the street's far wall
+  endX: 46, // where the street opens into Fountain Corner
   northZ: -36, // fences either side, in line with the hall's back wall
   southZ: -16,
   openingHalf: 3, // the opening in the hall fence runs 3 m either side of the centre line
 }
 
-// Street lamps along both walkways, between the stall rows.
+// The streets, for names, booking lists and which stalls to draw.
+export const STREETS = [
+  { id: 'main', name: HALL.name, note: 'from the gate to the square' },
+  { id: STREET_B.id, name: STREET_B.name, note: 'off the square, to Fountain Corner' },
+  { id: 'lantern-street', name: 'Lantern Street', note: 'from Fountain Corner round to the gate' },
+  { id: 'palm-lane', name: 'Palm Lane', note: 'off the hall, down to Baobab Garden' },
+]
+
+// Where shoppers can walk: the hall and each street, as rectangles.
+// The market is a loop (hall, Second Street, Lantern Street and back to the
+// hall by the gate) with Palm Lane winding off the other side to a garden.
+export const AREAS = [
+  { street: 'main', name: HALL.name, x1: -12, z1: -36, x2: 12, z2: 22 },
+  { street: STREET_B.id, name: STREET_B.name, x1: 12, z1: -36, x2: 46, z2: -16 },
+  { street: 'lantern-street', name: 'Fountain Corner', x1: 46, z1: -36, x2: 66, z2: -16 },
+  { street: 'lantern-street', name: 'Lantern Street', x1: 46, z1: -16, x2: 66, z2: 10 },
+  { street: 'lantern-street', name: 'Lantern Street', x1: 12, z1: 10, x2: 66, z2: 30 },
+  { street: 'palm-lane', name: 'Palm Lane', x1: -40, z1: -12, x2: -12, z2: 8 },
+  { street: 'palm-lane', name: 'Palm Lane', x1: -60, z1: -38, x2: -40, z2: 8 },
+  { street: 'palm-lane', name: 'Baobab Garden', x1: -60, z1: -50, x2: -40, z2: -38 },
+]
+
+// The name of the place the shopper is standing in.
+export function placeAt(x, z) {
+  return AREAS.find((a) => x >= a.x1 && x <= a.x2 && z >= a.z1 && z <= a.z2)?.name ?? HALL.name
+}
+
+// Gaps in the fences, each with a painted arch and the street's name on it.
+export const ARCHES = [
+  { street: STREET_B.id, name: STREET_B.name, x: 12, z: -26, half: 3.2, color: '#0b5a8a' },
+  { street: 'lantern-street', name: 'Lantern Street', x: 12, z: 18, half: 3.2, color: '#9a3412' },
+  { street: 'palm-lane', name: 'Palm Lane', x: -12, z: -2, half: 3.2, color: '#15803d' },
+]
+
+// Painted fences round everything, as straight lines { x1, z1, x2, z2 }.
+// "invisible" ones only stop the shopper (across the gate).
+export const FENCES = [
+  // the hall
+  { x1: -12, z1: -36, x2: -12, z2: -5 },
+  { x1: -12, z1: 1, x2: -12, z2: 22 },
+  { x1: -12, z1: -36, x2: 12, z2: -36 },
+  { x1: 12, z1: -36, x2: 12, z2: -29 },
+  { x1: 12, z1: -23, x2: 12, z2: 15 },
+  { x1: 12, z1: 21, x2: 12, z2: 30 },
+  { x1: -12, z1: 22, x2: -4.8, z2: 22 },
+  { x1: 4.8, z1: 22, x2: 12, z2: 22 },
+  { x1: -4.8, z1: 22, x2: 4.8, z2: 22, invisible: true },
+  // Second Street and Fountain Corner
+  { x1: 12, z1: -36, x2: 66, z2: -36 },
+  { x1: 12, z1: -16, x2: 46, z2: -16 },
+  { x1: 66, z1: -36, x2: 66, z2: 30 },
+  // Lantern Street
+  { x1: 46, z1: -16, x2: 46, z2: 10 },
+  { x1: 12, z1: 10, x2: 46, z2: 10 },
+  { x1: 12, z1: 30, x2: 66, z2: 30 },
+  // Palm Lane and Baobab Garden
+  { x1: -40, z1: -12, x2: -12, z2: -12 },
+  { x1: -60, z1: 8, x2: -12, z2: 8 },
+  { x1: -60, z1: -50, x2: -60, z2: 8 },
+  { x1: -40, z1: -50, x2: -40, z2: -12 },
+  { x1: -60, z1: -50, x2: -40, z2: -50 },
+]
+
+// Paved walkways along each street (the hall's own walkway is drawn with the
+// hall), as 5 m wide strips { x1, z1, x2, z2 }.
+export const PAVING = [
+  { x1: 8.8, z1: -28.5, x2: 58, z2: -23.5 }, // Second Street, into Fountain Corner
+  { x1: 53.5, z1: -26, x2: 58.5, z2: 20 }, // Lantern Street, north from the fountain
+  { x1: 9, z1: 17.5, x2: 56, z2: 22.5 }, // and back west to the hall
+  { x1: -50, z1: -4.5, x2: -9, z2: 0.5 }, // Palm Lane, from the hall
+  { x1: -52.5, z1: -44, x2: -47.5, z2: -2 }, // and down to Baobab Garden
+]
+
+// Round stone plazas at the corners.
+export const PLAZAS = [
+  { x: 56, z: -26, r: 7.5 }, // Fountain Corner
+  { x: 56, z: 20, r: 7 }, // Lantern Corner
+  { x: -50, z: -2, r: 5 }, // Palm Corner
+  { x: -50, z: -44, r: 6.5 }, // Baobab Garden
+]
+
+// Strings of flags across the streets (from fence to fence), and strings of
+// glowing lanterns over Lantern Street.
+export const BUNTING = [
+  ...[14, 21, 28, 35, 42].map((x) => ({ x1: x, z1: -36, x2: x, z2: -16 })),
+  ...[-16, -24, -32].map((x) => ({ x1: x, z1: -12, x2: x, z2: 8 })),
+  ...[-12, -20, -28, -36].map((z) => ({ x1: -60, z1: z, x2: -40, z2: z })),
+]
+export const STRING_LIGHTS = [
+  ...[-12, -4, 4].map((z) => ({ x1: 46, z1: z, x2: 66, z2: z })),
+  ...[16, 26, 34, 42].map((x) => ({ x1: x, z1: 10, x2: x, z2: 30 })),
+]
+
+// Palm trees along Palm Lane, against its fences.
+export const PALMS = [
+  [-15, 6.6], [-33.5, 6.6], [-15, -10.6], [-35, -10.6],
+  [-58.6, 5], [-41.4, -8], [-58.6, -38], [-41.4, -40],
+]
+
+// Fountain Corner's fountain, Lantern Corner's big shade tree and the baobab
+// in the garden at the end of Palm Lane.
+export const FOUNTAIN = { x: 56, z: -26, r: 2.3 }
+export const LANTERN_TREE = { x: 56, z: 20, seat: 2.1 }
+export const BAOBAB = { x: -50, z: -44, seat: 2.4 }
+
+// Street lamps along the walkways, between the stall rows.
 export const LAMPS = [
   ...[-10, -2, 6, 14].flatMap((z) => [
-    { x: -3.1, z, ry: -Math.PI / 2 },
-    { x: 3.1, z, ry: Math.PI / 2 },
+    { x: -3.1, z },
+    { x: 3.1, z },
   ]),
   ...[22, 30, 38].flatMap((x) => [
-    { x, z: STREET_B.z - 3.1, ry: Math.PI },
-    { x, z: STREET_B.z + 3.1, ry: 0 },
+    { x, z: STREET_B.z - 3.1 },
+    { x, z: STREET_B.z + 3.1 },
+  ]),
+  ...[-6, 2].flatMap((z) => [
+    { x: 52.9, z },
+    { x: 59.1, z },
+  ]),
+  ...[26, 34].flatMap((x) => [
+    { x, z: 16.9 },
+    { x, z: 23.1 },
+  ]),
+  { x: -24, z: -5.1 },
+  { x: -24, z: 1.1 },
+  ...[-20, -28].flatMap((z) => [
+    { x: -53.1, z },
+    { x: -46.9, z },
   ]),
 ]
 
@@ -62,31 +182,43 @@ export const OBSTACLES = [
   { x: -4.1, z: 21.6, r: 0.75 }, // gate pillars
   { x: 4.1, z: 21.6, r: 0.75 },
   ...LAMPS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
-  // pillars of Second Street's arch, either side of the opening
-  { x: STREET_B.startX, z: STREET_B.z - STREET_B.openingHalf - 0.2, r: 0.6 },
-  { x: STREET_B.startX, z: STREET_B.z + STREET_B.openingHalf + 0.2, r: 0.6 },
+  // arch pillars, either side of each opening
+  ...ARCHES.flatMap((a) => [
+    { x: a.x, z: a.z - a.half, r: 0.6 },
+    { x: a.x, z: a.z + a.half, r: 0.6 },
+  ]),
+  { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 0.35 },
+  { x: LANTERN_TREE.x, z: LANTERN_TREE.z, r: LANTERN_TREE.seat + 0.35 },
+  { x: BAOBAB.x, z: BAOBAB.z, r: BAOBAB.seat + 0.35 },
+  ...PALMS.map(([x, z]) => ({ x, z, r: 0.5 })),
 ]
 
-// Fences the shopper can't walk through, as boxes: { x1, z1, x2, z2 }.
-// The hall's east fence has a gap where Second Street opens off the square.
-const FENCE = 0.55 // half the fence's thickness plus a little room for the shopper
-const HX = HALL.width / 2
-export const WALLS = [
-  { x1: -HX - FENCE, z1: HALL.backZ, x2: -HX + FENCE, z2: HALL.entranceZ }, // west fence
-  { x1: -HX, z1: HALL.backZ - FENCE, x2: HX, z2: HALL.backZ + FENCE }, // back fence
-  { x1: HX - FENCE, z1: HALL.backZ, x2: HX + FENCE, z2: STREET_B.z - STREET_B.openingHalf }, // east fence, behind the opening
-  { x1: HX - FENCE, z1: STREET_B.z + STREET_B.openingHalf, x2: HX + FENCE, z2: HALL.entranceZ }, // east fence, in front
-  { x1: HX, z1: STREET_B.northZ - FENCE, x2: STREET_B.endX, z2: STREET_B.northZ + FENCE }, // Second Street, north fence
-  { x1: HX, z1: STREET_B.southZ - FENCE, x2: STREET_B.endX, z2: STREET_B.southZ + FENCE }, // Second Street, south fence
-  { x1: STREET_B.endX - FENCE, z1: STREET_B.northZ, x2: STREET_B.endX + FENCE, z2: STREET_B.southZ }, // its far wall
-]
+// Fences as boxes the shopper can't walk into (the line plus a little room).
+const FENCE = 0.55
+export const WALLS = FENCES.map((f) => ({
+  x1: Math.min(f.x1, f.x2) - FENCE,
+  z1: Math.min(f.z1, f.z2) - FENCE,
+  x2: Math.max(f.x1, f.x2) + FENCE,
+  z2: Math.max(f.z1, f.z2) + FENCE,
+}))
 
 // The furthest the shopper can go, before the fences above are checked.
 export const BOUNDS = {
-  minX: -HX + 0.8,
-  maxX: STREET_B.endX - 0.8,
-  minZ: HALL.backZ + 0.8,
-  maxZ: HALL.entranceZ - 0.6,
+  minX: Math.min(...AREAS.map((a) => a.x1)) + 0.8,
+  maxX: Math.max(...AREAS.map((a) => a.x2)) - 0.8,
+  minZ: Math.min(...AREAS.map((a) => a.z1)) + 0.8,
+  maxZ: HALL.entranceZ - 0.6 + 8, // Lantern Street runs a little past the gate
+}
+
+// How far a point is outside the market (0 inside a street or the hall).
+export function outsideDistance(x, z) {
+  let best = Infinity
+  for (const a of AREAS) {
+    const dx = Math.max(a.x1 - x, 0, x - a.x2)
+    const dz = Math.max(a.z1 - z, 0, z - a.z2)
+    best = Math.min(best, Math.hypot(dx, dz))
+  }
+  return best
 }
 
 // Which way a stall faces (its front, towards the walkway), as an x, z direction.
@@ -110,23 +242,44 @@ const HALL_SLOTS = ROWS.flatMap((z, row) =>
   })),
 )
 
-// Second Street: four stalls a side, all free basic stalls for now.
-// "left" is the north side (facing south, onto the street), "right" the south side.
-const STREET_B_COLUMNS = [18, 26, 34, 42] // x positions, from the square outwards
-const STREET_B_SLOTS = STREET_B_COLUMNS.flatMap((x, col) =>
-  ['left', 'right'].map((side) => ({
-    id: `B${col + 1}-${side === 'left' ? 'L' : 'R'}`,
-    hallId: HALL.id,
-    side,
-    x,
-    z: side === 'left' ? STREET_B.z - 7 : STREET_B.z + 7,
-    rotationY: side === 'left' ? 0 : Math.PI,
-    tier: 'basic',
-    street: STREET_B.id,
-  })),
-)
+// A row of stalls facing each other across a straight stretch of street.
+// along: 'x' when the street runs along x (stalls on its z sides), 'z' otherwise.
+// "left" is the side with the smaller x or z.
+function row(prefix, first, street, along, centre, offsets, positions) {
+  return positions.flatMap((pos, i) =>
+    ['left', 'right'].map((side) => {
+      const sign = side === 'left' ? -1 : 1
+      const across = centre + sign * offsets
+      return {
+        id: `${prefix}${first + i}-${side === 'left' ? 'L' : 'R'}`,
+        hallId: HALL.id,
+        side,
+        x: along === 'x' ? pos : across,
+        z: along === 'x' ? across : pos,
+        // face the street's centre line
+        rotationY: along === 'x' ? (side === 'left' ? 0 : Math.PI) : side === 'left' ? Math.PI / 2 : -Math.PI / 2,
+        tier: 'basic',
+        street,
+      }
+    }),
+  )
+}
 
-export const SLOTS = [...HALL_SLOTS, ...STREET_B_SLOTS]
+// Second Street: four stalls a side. Lantern Street: three a side up the
+// stretch from Fountain Corner, three a side along the way back to the gate.
+// Palm Lane: two a side, then three a side down to Baobab Garden.
+// All are free basic stalls for now.
+const STREET_B_SLOTS = row('B', 1, STREET_B.id, 'x', STREET_B.z, 7, [18, 26, 34, 42])
+const LANTERN_SLOTS = [
+  ...row('D', 1, 'lantern-street', 'z', 56, 7, [-10, -2, 6]),
+  ...row('D', 4, 'lantern-street', 'x', 20, 7, [38, 30, 22]),
+]
+const PALM_SLOTS = [
+  ...row('C', 1, 'palm-lane', 'x', -2, 7, [-20, -28]),
+  ...row('C', 3, 'palm-lane', 'z', -50, 7, [-16, -24, -32]),
+]
+
+export const SLOTS = [...HALL_SLOTS, ...STREET_B_SLOTS, ...LANTERN_SLOTS, ...PALM_SLOTS]
 
 // Where a shopper stands to face a stall, a few steps out on the walkway,
 // and which way they look (the camera's yaw).
@@ -140,11 +293,13 @@ export function standingSpot(slot, distance = 4) {
 // fixed here; what it shows comes from the database (or BILLBOARDS below).
 // rotationY turns the board's face, like a stall's front.
 export const BILLBOARD_SPOTS = [
-  { id: 'hall-west', x: -HX + 0.6, z: -2, rotationY: Math.PI / 2, width: 6, height: 3, y: 4.4 },
-  { id: 'hall-east', x: HX - 0.6, z: 6, rotationY: -Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'hall-west', x: -11.4, z: -10, rotationY: Math.PI / 2, width: 6, height: 3, y: 4.4 },
+  { id: 'hall-east', x: 11.4, z: 6, rotationY: -Math.PI / 2, width: 6, height: 3, y: 4.4 },
   { id: 'street-north', x: 30, z: STREET_B.northZ + 0.6, rotationY: 0, width: 6, height: 3, y: 4.2 },
   { id: 'street-south', x: 22, z: STREET_B.southZ - 0.6, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
-  { id: 'street-end', x: STREET_B.endX - 0.6, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
+  { id: 'street-end', x: 65.4, z: STREET_B.z, rotationY: -Math.PI / 2, width: 8, height: 4, y: 3.6 },
+  { id: 'lantern-north', x: 34, z: 29.4, rotationY: Math.PI, width: 6, height: 3, y: 4.2 },
+  { id: 'palm-garden', x: -50, z: -49.4, rotationY: 0, width: 8, height: 4, y: 3.4 },
 ]
 
 // What the billboards show when the database can't be reached.
@@ -188,6 +343,22 @@ export const BILLBOARDS = [
     cta: 'academy.okikeenterprises.com',
     link: 'https://academy.okikeenterprises.com',
     color: '#7c3aed',
+  },
+  {
+    id: 'lantern-north',
+    headline: 'Lantern Street',
+    body: 'Walk the loop: more stalls round every corner.',
+    cta: 'Free stalls while Ahiwa launches',
+    link: '',
+    color: '#9a3412',
+  },
+  {
+    id: 'palm-garden',
+    headline: 'Baobab Garden',
+    body: 'Rest in the shade. Palm Lane stalls are free to book.',
+    cta: 'Book one from “Sell here”',
+    link: '',
+    color: '#0f766e',
   },
 ]
 

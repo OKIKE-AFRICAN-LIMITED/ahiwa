@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SQUARE, STREET_B, UMBRELLAS, facing } from '../../data/market.js'
+import { SQUARE, UMBRELLAS, facing } from '../../data/market.js'
 import { blobTexture } from './textures.js'
 
 // Shoppers, sellers and hawkers made of simple shapes: legs, a wrapper or
@@ -41,21 +41,62 @@ function buildLoop() {
   return { curve, length: curve.getLength() }
 }
 
-// Second Street's loop: from the square out along one side of the street, a
-// turn at the far end, and back along the other side.
-function buildStreetLoop() {
-  const { z, startX, endX } = STREET_B
-  const far = endX - 3
-  const pts = [
-    new THREE.Vector3(startX - 2.5, 0, z - 1.2),
-    new THREE.Vector3(far, 0, z - 1.2),
-    new THREE.Vector3(far + 1.2, 0, z),
-    new THREE.Vector3(far, 0, z + 1.2),
-    new THREE.Vector3(startX - 2.5, 0, z + 1.2),
-    new THREE.Vector3(startX - 3.7, 0, z),
-  ]
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.2)
+// A closed path through the given points, for walkers to follow.
+function path(points, tension = 0.2) {
+  const curve = new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    true,
+    'catmullrom',
+    tension,
+  )
   return { curve, length: curve.getLength() }
+}
+
+// The grand loop round the market: out of the square along Second Street,
+// round the fountain, up Lantern Street, round the lantern tree, back west
+// to the hall through Lantern Street's arch and down the walkway again.
+function buildGrandLoop() {
+  return path([
+    [6, -24.6],
+    [30, -24.6],
+    [50, -24.4],
+    [52.6, -22.2],
+    [54.6, -19],
+    [54.8, -6],
+    [54.8, 14.5],
+    [53.6, 17],
+    [50, 18.8],
+    [30, 18.8],
+    [14, 18.6],
+    [6, 18.4],
+    [2, 16],
+    [1.6, 0],
+    [1.6, -16.5],
+    [4.6, -20.5],
+  ])
+}
+
+// Palm Lane: out from the hall's west arch to Palm Corner, down to Baobab
+// Garden, round the baobab and back.
+function buildPalmLoop() {
+  return path([
+    [-10, -1.2],
+    [-30, -1.1],
+    [-48.6, -1.2],
+    [-48.8, -20],
+    [-48.8, -38.6],
+    [-46.2, -42],
+    [-47, -47.4],
+    [-50, -48.4],
+    [-53.4, -46.6],
+    [-53.8, -42],
+    [-51.2, -38.6],
+    [-51.2, -20],
+    [-51.4, -3],
+    [-48, -2.9],
+    [-30, -2.9],
+    [-10, -2.9],
+  ])
 }
 
 function makePeople(slots, count) {
@@ -87,9 +128,12 @@ function makePeople(slots, count) {
   })
   // traders under the umbrellas in the square
   UMBRELLAS.forEach((u) => person({ kind: 'seller', x: u.x, z: u.z - 0.75, yaw: 0 }))
-  // a few walkers on Second Street
-  for (let i = 0; i < 5; i++) {
-    person({ kind: 'walk', route: 1, offset: i / 5 + rand() * 0.05, lane: (rand() - 0.5) * 0.6, tray: i === 2, trayColor: pick(TRAY) })
+  // walkers on the grand loop round the market and down Palm Lane
+  for (let i = 0; i < 6; i++) {
+    person({ kind: 'walk', route: 1, offset: i / 6 + rand() * 0.04, lane: (rand() - 0.5) * 0.6, tray: i === 2, trayColor: pick(TRAY) })
+  }
+  for (let i = 0; i < 3; i++) {
+    person({ kind: 'walk', route: 2, offset: i / 3 + rand() * 0.05, lane: (rand() - 0.5) * 0.5, tray: i === 1, trayColor: pick(TRAY) })
   }
   // walkers on the main loop, a few carrying trays on their heads (every other
   // one first, so phones with a smaller crowd still spread them round the loop)
@@ -146,7 +190,7 @@ function box(out, x, y, z, w, h, d) {
 export default function People({ slots, count = 20, blobShadows = false }) {
   const refs = useRef({})
   const blobs = useRef()
-  const loops = useMemo(() => [buildLoop(), buildStreetLoop()], [])
+  const loops = useMemo(() => [buildLoop(), buildGrandLoop(), buildPalmLoop()], [])
   const people = useMemo(() => makePeople(slots, count), [slots, count])
   const blob = useMemo(() => blobTexture(), [])
 

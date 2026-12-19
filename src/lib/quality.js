@@ -1,5 +1,5 @@
 // Picks how much 3D detail this device can handle.
-// Phones and low-memory devices get "low": no shadows, fewer people in the
+// Phones and low-memory devices get "low": shadows drawn once, fewer people in the
 // crowd and a lower pixel ratio, so walking stays smooth.
 export function detectQuality() {
   if (typeof window === 'undefined') return 'high'
@@ -17,6 +17,8 @@ export function saveQuality(q) {
 }
 
 export const QUALITY = {
-  low: { shadows: false, dpr: [1, 1.25], crowd: 24, antialias: false, decor: false, shadowMap: 0, effects: false },
-  high: { shadows: true, dpr: [1, 1.75], crowd: 44, antialias: true, decor: true, shadowMap: 2048, effects: true },
+  // low: shadows are drawn once ("baked") with the sun held still, then reused
+  // every frame, so phones get real shadows for almost nothing.
+  low: { shadows: false, bake: true, dpr: [1, 1.25], crowd: 28, antialias: false, decor: false, shadowMap: 1024, effects: false },
+  high: { shadows: true, bake: false, dpr: [1, 1.75], crowd: 52, antialias: true, decor: true, shadowMap: 4096, effects: true },
 }

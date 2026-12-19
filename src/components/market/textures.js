@@ -514,12 +514,12 @@ export function repeated(texture, rx, ry) {
   return t
 }
 
-// The board over Second Street's entrance: a street-name sign, cream on blue.
-export function streetSignTexture(name) {
-  return canvasTexture(`street-sign:${name}`, 1024, 256, (ctx, w, h) => {
+// The board over a street's arch: the street's name, cream on its colour.
+export function streetSignTexture(name, color = '#0b5a8a') {
+  return canvasTexture(`street-sign:${name}:${color}`, 1024, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, '#0b5a8a')
-    g.addColorStop(1, '#073e60')
+    g.addColorStop(0, color)
+    g.addColorStop(1, shade(color, -0.1))
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
     ctx.strokeStyle = '#f8f3e6'
@@ -661,4 +661,44 @@ export function zincTexture() {
     },
     [2, 1],
   )
+}
+
+// A fence wall: real plaster (from a photo) painted cream, with a green band
+// along the bottom and a white line above it. The band is multiplied onto the
+// plaster, so its grain shows through the paint.
+export function paintedWallTexture(plaster, band = '#15803d') {
+  return canvasTexture(`painted-wall:${band}:${plaster?.uuid ?? 'none'}`, 512, 256, (ctx, w, h) => {
+    if (plaster?.image) ctx.drawImage(plaster.image, 0, 0, w, h)
+    else {
+      ctx.fillStyle = '#efe2c8'
+      ctx.fillRect(0, 0, w, h)
+    }
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fillStyle = '#f6e9cf' // cream paint over the grey plaster
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = band
+    ctx.fillRect(0, h * 0.68, w, h * 0.32)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.fillStyle = 'rgba(250,246,236,0.85)'
+    ctx.fillRect(0, h * 0.64, w, h * 0.04)
+    // a few stains where rain runs down
+    for (let i = 0; i < 14; i++) {
+      const x = Math.random() * w
+      const g = ctx.createLinearGradient(0, 0, 0, h * 0.6)
+      g.addColorStop(0, 'rgba(90,60,30,0.10)')
+      g.addColorStop(1, 'rgba(90,60,30,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(x, 0, 6 + Math.random() * 14, h * 0.6)
+    }
+  })
+}
+
+// Give a flat piece of ground texture coordinates from where it lies in the
+// world, so paving and stones line up across strips and never stretch.
+export function worldUV(geo, size) {
+  const pos = geo.attributes.position
+  const uv = geo.attributes.uv
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / size, -pos.getZ(i) / size)
+  uv.needsUpdate = true
+  return geo
 }

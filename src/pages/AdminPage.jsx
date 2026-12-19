@@ -593,7 +593,9 @@ const SPOT_NAMES = {
   'hall-east': 'Main hall, right side',
   'street-north': 'Second Street, north side',
   'street-south': 'Second Street, south side',
-  'street-end': 'End of Second Street',
+  'street-end': 'Fountain Corner, end of Second Street',
+  'lantern-north': 'Lantern Street, north side',
+  'palm-garden': 'Baobab Garden, end of Palm Lane',
 }
 
 function Billboards({ boards, act }) {

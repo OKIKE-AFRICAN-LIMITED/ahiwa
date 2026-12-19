@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import Goods from './Goods.jsx'
 import StallFront from './StallFront.jsx'
+import { useSurface } from './surfaces.js'
 import { fabricTexture, plankSignTexture, productCardTexture, valanceTexture, woodTexture } from './textures.js'
 import { formatPrice } from '../../lib/store.js'
 
@@ -41,7 +42,7 @@ function Post({ x, z, height, wood }) {
   return (
     <mesh position={[x, 0.16 + height / 2, z]} castShadow>
       <boxGeometry args={[0.14, height, 0.14]} />
-      <meshStandardMaterial map={wood} />
+      <meshStandardMaterial {...wood} />
     </mesh>
   )
 }
@@ -103,9 +104,11 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
   const glow = hovered || highlighted
   const hasProducts = (shop?.products?.length ?? 0) > 0
 
-  const postWood = useMemo(() => woodTexture('dark', 3), [])
-  const wallWood = useMemo(() => woodTexture(shop ? 'light' : 'mid', 9), [shop])
-  const counterWood = useMemo(() => woodTexture('mid', 5), [])
+  // real wood: rough posts and beams, weathered planks, a worn counter top
+  const postWood = useSurface('rough-wood', 1, 2)
+  const wallWood = useSurface('planks', 2, 1)
+  const counterWood = useSurface('worn-wood', 2, 1)
+  const linen = useSurface('linen', 3, 3) // the cloth's weave, on strong devices
   const awning = useMemo(() => fabricTexture(color), [color])
   const valance = useMemo(() => valanceTexture(color), [color])
   const sign = useMemo(() => {
@@ -146,11 +149,11 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         <Post x={POST_X} z={FRONT_Z} height={FRONT_TOP - 0.16} wood={postWood} />
         <mesh position={[0, FRONT_TOP, FRONT_Z]} castShadow>
           <boxGeometry args={[W, 0.14, 0.14]} />
-          <meshStandardMaterial map={postWood} />
+          <meshStandardMaterial {...postWood} />
         </mesh>
         <mesh position={[0, BACK_TOP, BACK_Z]}>
           <boxGeometry args={[W, 0.14, 0.14]} />
-          <meshStandardMaterial map={postWood} />
+          <meshStandardMaterial {...postWood} />
         </mesh>
         {[-POST_X, POST_X].map((x) => (
           <mesh
@@ -159,44 +162,44 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
             rotation-x={slope}
           >
             <boxGeometry args={[0.12, 0.12, sideBeamLen]} />
-            <meshStandardMaterial map={postWood} />
+            <meshStandardMaterial {...postWood} />
           </mesh>
         ))}
 
         {/* plank back wall */}
         <mesh position={[0, 1.62, BACK_Z + 0.02]} castShadow receiveShadow>
           <boxGeometry args={[W - 0.16, 2.92, 0.08]} />
-          <meshStandardMaterial map={wallWood} />
+          <meshStandardMaterial {...wallWood} color={shop ? '#ffffff' : '#d8cfc4'} />
         </mesh>
         {/* low plank side walls */}
         {detail &&
           [-POST_X, POST_X].map((x) => (
             <mesh key={x} position={[x, 0.72, (BACK_Z + 0.5) / 2]} castShadow>
               <boxGeometry args={[0.06, 1.12, 0.5 - BACK_Z]} />
-              <meshStandardMaterial map={wallWood} />
+              <meshStandardMaterial {...wallWood} color={shop ? '#ffffff' : '#d8cfc4'} />
             </mesh>
           ))}
         {/* shelf for the goods kept behind the counter */}
         <mesh position={[0, 1.33, -0.75]} castShadow>
           <boxGeometry args={[W - 0.3, 0.06, 0.45]} />
-          <meshStandardMaterial map={postWood} />
+          <meshStandardMaterial {...postWood} />
         </mesh>
         {detail &&
           [-1.6, 1.6].map((x) => (
             <mesh key={x} position={[x, 1.2, -0.86]} rotation-x={Math.PI / 4}>
               <boxGeometry args={[0.06, 0.06, 0.3]} />
-              <meshStandardMaterial map={postWood} />
+              <meshStandardMaterial {...postWood} />
             </mesh>
           ))}
 
         {/* plank counter with a cloth in the shop's colour */}
         <mesh position={[0, 0.55, 0.9]} castShadow receiveShadow>
           <boxGeometry args={[4, 0.95, 0.8]} />
-          <meshStandardMaterial map={counterWood} color={shop ? '#ffffff' : '#d6d0c8'} />
+          <meshStandardMaterial {...counterWood} color={shop ? '#ffffff' : '#d6d0c8'} />
         </mesh>
         <mesh position={[0, 1.035, 0.9]}>
           <boxGeometry args={[4.12, 0.05, 0.9]} />
-          <meshStandardMaterial map={postWood} />
+          <meshStandardMaterial {...postWood} />
         </mesh>
         <mesh position={[0, 1.065, 0.95]}>
           <boxGeometry args={[3.6, 0.012, 0.6]} />
@@ -216,6 +219,7 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         >
           <meshStandardMaterial
             map={awning}
+            {...linen}
             side={THREE.DoubleSide}
             roughness={0.95}
             emissive={glow ? color : '#000'}
@@ -231,12 +235,12 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
         {[-1.5, 1.5].map((x) => (
           <mesh key={x} position={[x, FRONT_TOP + 0.45, FRONT_Z + 0.02]}>
             <boxGeometry args={[0.09, 0.9, 0.09]} />
-            <meshStandardMaterial map={postWood} />
+            <meshStandardMaterial {...postWood} />
           </mesh>
         ))}
         <mesh position={[0, FRONT_TOP + 0.6, FRONT_Z + 0.08]} castShadow>
           <boxGeometry args={[3.7, 0.92, 0.07]} />
-          <meshStandardMaterial map={postWood} />
+          <meshStandardMaterial {...postWood} />
         </mesh>
         <mesh position={[0, FRONT_TOP + 0.6, FRONT_Z + 0.12]}>
           <planeGeometry args={[3.54, 0.82]} />
@@ -268,12 +272,12 @@ export default function Stall({ slot, highlighted, onSelect, detail = true }) {
           <group>
             <mesh position={[0.9, 0.61, -0.2]}>
               <cylinderGeometry args={[0.25, 0.25, 0.08, 10]} />
-              <meshStandardMaterial map={counterWood} />
+              <meshStandardMaterial {...counterWood} />
             </mesh>
             {[-0.15, 0.15].map((dx) => (
               <mesh key={dx} position={[0.9 + dx, 0.38, -0.2]}>
                 <boxGeometry args={[0.05, 0.45, 0.05]} />
-                <meshStandardMaterial map={postWood} />
+                <meshStandardMaterial {...postWood} />
               </mesh>
             ))}
           </group>

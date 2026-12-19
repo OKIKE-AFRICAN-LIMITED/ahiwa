@@ -15,15 +15,27 @@ This repository is the **starter structure**: a working skeleton to build on, no
 - **Entrance gate and central square**: painted pillars, an arch with the AHIWA sign facing both ways, flags and
   lamps. The walkway leads to a laid-stone square with a big shade tree on a round seat, traders under striped
   umbrellas, benches and bunting.
-- **Second Street**: a paved street off the square, through an arch in the hall's east fence, with eight more free
-  stalls (B1 to B4, both sides), its own bunting and a far wall. The top bar says which street you're on.
-- **Billboards**: five boards on steel posts above the stalls, showing Ahiwa and OKIKE promotions for now. Admins
+- **Streets to wander**: the market is a loop you can walk round, with a lane off the other side.
+  - **Second Street** leads off the square through a blue arch: eight free stalls (B1 to B4, both sides) and bunting,
+    out to **Fountain Corner**.
+  - **Lantern Street** turns north at the fountain, under strings of paper lanterns, round **Lantern Corner** (a shade
+    tree hung with lanterns) and back west to the hall through a red arch by the gate: twelve free stalls (D1 to D6).
+  - **Palm Lane** leaves the hall's west side through a green arch, past palms, and turns down to **Baobab Garden**:
+    ten free stalls (C1 to C5).
+  The top bar says where you are.
+- **Billboards**: seven boards on steel posts above the stalls, showing Ahiwa and OKIKE promotions for now. Admins
   change the words, colour, link or picture, or switch a board off, on the admin page. Tapping a board with a link
   opens it.
+- **Real surfaces**: weathered planks, rough wood posts, worn counter tops, rusty zinc roofs, red laterite earth,
+  paving, plaster and cobbles are public-domain (CC0) photo textures from Poly Haven, in `public/textures` (about
+  half a megabyte, credits in `CREDITS.md` there). Computers also get their bump ("normal") maps; phones skip them.
+- **Day to dusk**: every eight minutes the light turns from day to a golden late afternoon to dusk, when lamps and
+  lanterns glow brighter, and back. Computers draw live shadows as the sun moves; phones draw the shadows once with the
+  sun held still and reuse them, so they get real shadows for almost nothing.
 - **A town round the market**: painted houses with zinc roofs and water tanks beyond the fences, street lamps with
   glowing lanterns along both walkways, and soft shade under every stall. Light comes from a warm sky as well as the
   sun. Computers also get soft contact shadows, a glow round the lamps and darker corners (`Effects.jsx`), which phones
-  skip; on phones each street's stalls are drawn only when you could see them.
+  skip; on phones a street's stalls are drawn only when you are near it.
 - **People**: shoppers, sellers and hawkers built from simple shapes, with geles, caps, wrappers and kaftans. Walkers
   swing their arms and legs along the walkway and round the square, some carrying trays on their heads; sellers stand
   behind counters and wave now and then. Each body part is one instanced mesh, so the crowd costs about ten draw calls.
@@ -125,7 +137,7 @@ src/
   App.jsx                   routes: /  /shop/:shopId  /book
   index.css                 all styles (mobile first)
   data/
-    market.js               the hall and Second Street, stall spots, fences, lamps, billboard spots, sample shops
+    market.js               the hall and streets, stall spots, fences, lamps, billboard spots, sample shops
   lib/
     store.js                the only place that reads/writes sellers, shops and products; search; WhatsApp links
     useMarket.js            re-renders a page when market data changes
@@ -141,9 +153,11 @@ src/
     SellerSignUp.jsx        seller sign-up form
     ProductForm.jsx         add or edit a product with a photo
     market/
-      MarketScene.jsx       the 3D canvas: lights, sky, hall, stalls, crowd, player
-      Hall.jsx              ground, walkway, fence, mural, gate, bunting, trees
-      SecondStreet.jsx      Second Street: paving, fences, arch with its sign, bunting
+      MarketScene.jsx       the 3D canvas: day cycle, lights, sky, shadows, hall, streets, stalls, crowd, player
+      Hall.jsx              walkway, mural, gate, square, bunting in the hall
+      Streets.jsx           earth, fences, paving, arches, flags, lanterns, fountain, lantern tree, baobab, palms, trees
+      materials.jsx         loads the photo textures; surfaces.js shares them (useSurface)
+      glow.js               lamps and lanterns that brighten towards dusk
       Surroundings.jsx      the town beyond the fences, street lamps, soft shade under stalls
       Billboards.jsx        billboards on posts; text drawn on a canvas, or an admin's picture
       Effects.jsx           finishing effects for computers only (ambient occlusion, glow, vignette)
@@ -151,7 +165,7 @@ src/
       Stall.jsx             one stall: wooden frame, plank walls, cloth awning, signboard, framed products
       Goods.jsx             goods on the counter, by category
       textures.js           wood, cloth, signs, product cards, earth and paving drawn on a canvas
-      Player.jsx            first-person walking and looking, kept inside the hall and Second Street
+      Player.jsx            first-person walking and looking, kept inside the hall and streets
   pages/
     MarketPage.jsx          the 3D market plus the overlay (top bar, nearby-shop card, joystick)
     ShopPage.jsx            one seller's shop

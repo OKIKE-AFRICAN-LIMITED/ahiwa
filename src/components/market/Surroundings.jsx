@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, LAMPS, SQUARE, STREET_B, UMBRELLAS } from '../../data/market.js'
-import { blobTexture, buildingTexture, zincTexture } from './textures.js'
+import { HALL, LAMPS, PAVING, SQUARE, UMBRELLAS, outsideDistance } from '../../data/market.js'
+import { glow } from './glow.js'
+import { useSurface } from './surfaces.js'
+import { blobTexture, buildingTexture } from './textures.js'
 
 // Everything around the market itself: street lamps along the walkways and
 // a town of painted houses beyond the fences. Both are instanced, so the
@@ -9,11 +11,6 @@ import { blobTexture, buildingTexture, zincTexture } from './textures.js'
 export default function Surroundings({ decor = true }) {
   return (
     <group>
-      {/* earth that runs out to the horizon, under the town */}
-      <mesh rotation-x={-Math.PI / 2} position={[10, -0.03, -10]}>
-        <planeGeometry args={[320, 320]} />
-        <meshStandardMaterial color="#8f5532" roughness={1} />
-      </mesh>
       <Town dense={decor} />
       <Lamps />
     </group>
@@ -27,31 +24,16 @@ function seeded(seed) {
 
 const PAINT = ['#f1e4c8', '#e9c46a', '#f4a261', '#e07a5f', '#cdeac0', '#a8dadc', '#f6f1e9', '#e5989b', '#d4a373', '#bde0fe']
 
-// How far a point is outside the market (the hall plus Second Street).
-function outside(x, z) {
-  const rects = [
-    [-HALL.width / 2, HALL.backZ, HALL.width / 2, HALL.entranceZ],
-    [STREET_B.startX, STREET_B.northZ, STREET_B.endX, STREET_B.southZ],
-  ]
-  let best = Infinity
-  for (const [x1, z1, x2, z2] of rects) {
-    const dx = Math.max(x1 - x, 0, x - x2)
-    const dz = Math.max(z1 - z, 0, z - z2)
-    best = Math.min(best, Math.hypot(dx, dz))
-  }
-  return best
-}
-
 // Houses on a loose grid around the market, leaving the road to the gate clear.
 function makeTown(dense) {
   const rand = seeded(7)
   const list = []
   const step = dense ? 8 : 10
-  for (let gx = -60; gx <= 90; gx += step) {
-    for (let gz = -80; gz <= 70; gz += step) {
+  for (let gx = -100; gx <= 112; gx += step) {
+    for (let gz = -96; gz <= 72; gz += step) {
       const x = gx + (rand() - 0.5) * 3
       const z = gz + (rand() - 0.5) * 3
-      const d = outside(x, z)
+      const d = outsideDistance(x, z)
       if (d < 10 || d > 34) continue
       if (Math.abs(x) < 9 && z > HALL.entranceZ) continue // the road to the gate
       const storeys = rand() < 0.55 ? 1 : rand() < 0.75 ? 2 : 3
@@ -85,7 +67,7 @@ function Town({ dense }) {
   const tanks = useRef()
   const parapets = useRef()
   const wallTex = useMemo(() => buildingTexture(), [])
-  const zinc = useMemo(() => zincTexture(), [])
+  const zinc = useSurface('zinc', 2, 2) // real rusty corrugated iron
   const roofGeo = useMemo(() => {
     // a four-sided hip roof: a cone with four segments, turned to line up with the walls
     const g = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1)
@@ -129,7 +111,7 @@ function Town({ dense }) {
         <meshStandardMaterial map={wallTex} roughness={0.95} />
       </instancedMesh>
       <instancedMesh ref={roofs} args={[roofGeo, undefined, Math.max(pitched.length, 1)]} frustumCulled={false}>
-        <meshStandardMaterial map={zinc} roughness={0.6} metalness={0.35} color="#d8d6cf" />
+        <meshStandardMaterial {...zinc} roughness={0.65} metalness={0.3} />
       </instancedMesh>
       <instancedMesh ref={parapets} args={[undefined, undefined, Math.max(flat.length, 1)]} frustumCulled={false}>
         <boxGeometry />
@@ -141,6 +123,27 @@ function Town({ dense }) {
       </instancedMesh>
     </group>
   )
+}
+
+// The walkways, to point each lamp's arm over the nearest one.
+const WALKWAYS = [{ x1: -2.5, z1: -18, x2: 2.5, z2: 26 }, ...PAVING]
+
+// Which way a lamp's arm reaches: across to the middle of the nearest walkway.
+function armDirection(l) {
+  let best = { d: Infinity, dx: 0, dz: 1 }
+  for (const w of WALKWAYS) {
+    const alongX = w.x2 - w.x1 > w.z2 - w.z1
+    if (alongX && l.x >= w.x1 && l.x <= w.x2) {
+      const cz = (w.z1 + w.z2) / 2
+      const d = Math.abs(l.z - cz)
+      if (d < best.d) best = { d, dx: 0, dz: Math.sign(cz - l.z) }
+    } else if (!alongX && l.z >= w.z1 && l.z <= w.z2) {
+      const cx = (w.x1 + w.x2) / 2
+      const d = Math.abs(l.x - cx)
+      if (d < best.d) best = { d, dx: Math.sign(cx - l.x), dz: 0 }
+    }
+  }
+  return best
 }
 
 // Street lamps: a green pole, an arm reaching over the walkway and a warm
@@ -156,9 +159,7 @@ function Lamps() {
   useLayoutEffect(() => {
     LAMPS.forEach((l, i) => {
       // the arm reaches towards the middle of the walkway the lamp stands by
-      const inHall = l.x < HALL.width / 2
-      const dx = inHall ? -Math.sign(l.x) : 0
-      const dz = inHall ? 0 : Math.sign(STREET_B.z - l.z)
+      const { dx, dz } = armDirection(l)
       const yaw = Math.atan2(dx, dz)
       q.setFromAxisAngle(Y, yaw)
       poles.current.setMatrixAt(i, m4.compose(v.set(l.x, 2.1, l.z), q, s.set(1, 1, 1)))
@@ -185,7 +186,7 @@ function Lamps() {
       </instancedMesh>
       <instancedMesh ref={bulbs} args={[undefined, undefined, n]}>
         <sphereGeometry args={[0.13, 10, 8]} />
-        <meshStandardMaterial color="#fff6d8" emissive="#ffcf70" emissiveIntensity={2.4} toneMapped={false} />
+        <meshStandardMaterial ref={glow} color="#fff6d8" emissive="#ffcf70" emissiveIntensity={2.4} toneMapped={false} />
       </instancedMesh>
     </group>
   )

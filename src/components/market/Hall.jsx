@@ -1,50 +1,33 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, SQUARE, STREET_B, UMBRELLAS } from '../../data/market.js'
-import {
-  gateTexture,
-  groundTexture,
-  muralTexture,
-  pavingTexture,
-  pillarTexture,
-  plazaTexture,
-  umbrellaTexture,
-  wallTexture,
-} from './textures.js'
+import { HALL, SQUARE, UMBRELLAS } from '../../data/market.js'
+import { useSurface } from './surfaces.js'
+import { gateTexture, muralTexture, pillarTexture, umbrellaTexture, worldUV } from './textures.js'
 
-const WALL_H = 2.6
 const FLAG_COLORS = ['#15803d', '#fbf3e4', '#f4c542', '#c2410c', '#0369a1', '#be185d']
 const BUNTING_Z = [-14, -6, 2, 10, 17]
 
-// The open-air market: red earth, a paved walkway from the gate to the square,
-// painted fence walls, bunting overhead and trees beyond the fence.
+// The hall: a paved walkway from the gate to the square, the mural on the
+// back wall, bunting overhead and the gate. The earth, the fences and the
+// trees beyond them are drawn with the streets (Streets.jsx).
 export default function Hall({ decor = true }) {
-  const { width, entranceZ, backZ } = HALL
-  const length = entranceZ - backZ
-  const midZ = (entranceZ + backZ) / 2
+  const { entranceZ, backZ } = HALL
   const walkEnd = SQUARE.z + SQUARE.radius - 0.5 // where the walkway meets the square
   const walkLen = entranceZ + 4 - walkEnd
 
-  const ground = useMemo(() => groundTexture(), [])
-  const paving = useMemo(() => pavingTexture(), [])
-  const wall = useMemo(() => wallTexture(), [])
+  const pavers = useSurface('pavers')
+  const walkway = useMemo(() => {
+    const g = new THREE.PlaneGeometry(5, walkLen)
+    g.rotateX(-Math.PI / 2).translate(0, 0.01, walkEnd + walkLen / 2)
+    return worldUV(g, 2.5)
+  }, [walkEnd, walkLen])
   const mural = useMemo(() => muralTexture(), [])
-  const eastFence = [
-    [backZ, STREET_B.z - STREET_B.openingHalf],
-    [STREET_B.z + STREET_B.openingHalf, entranceZ],
-  ]
 
   return (
     <group>
-      {/* earth floor, bigger than the hall so the gate and trees stand on ground */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, midZ + 3]} receiveShadow>
-        <planeGeometry args={[width + 24, length + 22]} />
-        <meshStandardMaterial map={ground} roughness={1} />
-      </mesh>
       {/* paved main walkway, from outside the gate to the square */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, walkEnd + walkLen / 2]} receiveShadow>
-        <planeGeometry args={[5, walkLen]} />
-        <meshStandardMaterial map={paving} roughness={0.9} />
+      <mesh geometry={walkway} receiveShadow>
+        <meshStandardMaterial {...pavers} roughness={0.9} />
       </mesh>
       {/* gutters either side of the walkway */}
       {[-2.65, 2.65].map((x) => (
@@ -54,21 +37,6 @@ export default function Hall({ decor = true }) {
         </mesh>
       ))}
 
-      {/* painted fence walls; the east one has an opening onto Second Street */}
-      <mesh position={[-width / 2, WALL_H / 2, midZ]} receiveShadow>
-        <boxGeometry args={[0.3, WALL_H, length]} />
-        <meshStandardMaterial map={wall} />
-      </mesh>
-      {eastFence.map(([z1, z2]) => (
-        <mesh key={z1} position={[width / 2, WALL_H / 2, (z1 + z2) / 2]} receiveShadow>
-          <boxGeometry args={[0.3, WALL_H, z2 - z1]} />
-          <meshStandardMaterial map={wall} />
-        </mesh>
-      ))}
-      <mesh position={[0, WALL_H / 2, backZ]} receiveShadow>
-        <boxGeometry args={[width, WALL_H, 0.3]} />
-        <meshStandardMaterial map={wall} />
-      </mesh>
       {/* mural board on the back wall, behind the square */}
       <mesh position={[0, 3.2, backZ + 0.2]}>
         <planeGeometry args={[14, 3.5]} />
@@ -81,18 +49,9 @@ export default function Hall({ decor = true }) {
         </mesh>
       ))}
 
-      {/* front fence either side of the gate */}
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (width / 4 + 2.4), WALL_H / 2, entranceZ + 0.2]}>
-          <boxGeometry args={[width / 2 - 4.8, WALL_H, 0.3]} />
-          <meshStandardMaterial map={wall} />
-        </mesh>
-      ))}
-
       <Gate z={entranceZ} decor={decor} />
       <Square decor={decor} />
       <Bunting />
-      {decor && <Trees />}
     </group>
   )
 }
@@ -186,13 +145,17 @@ function Flag({ x, y }) {
 // The square at the far end: laid stone, a big shade tree on a round seat,
 // traders under striped umbrellas and benches.
 function Square({ decor }) {
-  const plaza = useMemo(() => plazaTexture(), [])
   const { x, z, radius, seatRadius } = SQUARE
+  const cobbles = useSurface('cobbles')
+  const floor = useMemo(() => {
+    const g = new THREE.CircleGeometry(radius, decor ? 48 : 24)
+    g.rotateX(-Math.PI / 2).translate(x, 0.015, z)
+    return worldUV(g, 3)
+  }, [x, z, radius, decor])
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[x, 0.015, z]} receiveShadow>
-        <circleGeometry args={[radius, decor ? 48 : 24]} />
-        <meshStandardMaterial map={plaza} roughness={0.95} />
+      <mesh geometry={floor} receiveShadow>
+        <meshStandardMaterial {...cobbles} roughness={0.95} />
       </mesh>
       {/* kerb around the edge */}
       <mesh rotation-x={-Math.PI / 2} position={[x, 0.03, z]}>
@@ -234,7 +197,7 @@ function Square({ decor }) {
 
 // A wide umbrella tree (like an old iroko): thick trunk, spreading branches
 // and a broad, layered crown that gives the square its shade.
-function ShadeTree({ decor }) {
+export function ShadeTree({ decor }) {
   const leaves = ['#2f6b2f', '#3f7d32', '#4f8f3a', '#356f2c']
   const crown = decor
     ? [
@@ -336,7 +299,7 @@ function Umbrella({ x, z, color, goods, decor }) {
   )
 }
 
-function Bench({ x, z, ry }) {
+export function Bench({ x, z, ry }) {
   return (
     <group position={[x, 0, z]} rotation-y={ry}>
       <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
@@ -427,42 +390,8 @@ function Bunting() {
   )
 }
 
-// Shade trees and palms beyond the fence.
-function Trees() {
-  const spots = [
-    [-16, -30], [-16, -16], [-16, -4], [-16, 9], [16, -10], [16, 2], [16, 15], [-6, -40], [7, -40],
-    [-14, 27], [14, 27],
-    // beyond Second Street's fences
-    [20, -40], [33, -40.5], [45, -40], [52, -30], [51, -20], [27, -12], [40, -12],
-  ]
-  return (
-    <group>
-      {spots.map(([x, z], i) =>
-        i % 3 === 2 ? (
-          <Palm key={i} x={x} z={z} />
-        ) : (
-          <group key={i} position={[x, 0, z]} scale={0.9 + (i % 3) * 0.15}>
-            <mesh position={[0, 2, 0]}>
-              <cylinderGeometry args={[0.25, 0.35, 4, 6]} />
-              <meshStandardMaterial color="#5b3a1f" />
-            </mesh>
-            <mesh position={[0, 4.8, 0]}>
-              <icosahedronGeometry args={[2.2, 0]} />
-              <meshStandardMaterial color={i % 2 ? '#2f6b2f' : '#3f7d32'} flatShading />
-            </mesh>
-            <mesh position={[0.9, 5.6, 0.4]}>
-              <icosahedronGeometry args={[1.4, 0]} />
-              <meshStandardMaterial color="#4f8f3a" flatShading />
-            </mesh>
-          </group>
-        ),
-      )}
-    </group>
-  )
-}
-
 // A palm tree: a leaning trunk and a ring of drooping fronds.
-function Palm({ x, z }) {
+export function Palm({ x, z }) {
   return (
     <group position={[x, 0, z]} rotation-z={0.06}>
       <mesh position={[0, 3.5, 0]}>

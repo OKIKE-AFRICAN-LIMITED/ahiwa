@@ -4,7 +4,7 @@ import Brand from '../components/Brand.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import SellerSignUp from '../components/SellerSignUp.jsx'
-import { CATEGORIES, SHOP_COLORS, STREET_B } from '../data/market.js'
+import { CATEGORIES, SHOP_COLORS, STREETS } from '../data/market.js'
 import { bookStall, formatPhone, getAuth, getSeller, getSlots } from '../lib/store.js'
 import { useMarket } from '../lib/useMarket.js'
 
@@ -67,10 +67,7 @@ export default function BookStallPage() {
       ) : (
         <>
           <h2>Pick a spot</h2>
-          {[
-            ['main', 'Main hall'],
-            [STREET_B.id, `${STREET_B.name}, off the square`],
-          ].map(([street, label]) => (
+          {STREETS.map(({ id: street, name, note }) => [street, `${name}, ${note}`]).map(([street, label]) => (
             <section key={street} className="slot-group">
               <h3 className="slot-group__title">{label}</h3>
               <ul className="slots">
