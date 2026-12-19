@@ -57,7 +57,11 @@ export async function loadAdminData() {
     waitlist: check(waitlist),
     billboards: check(billboards).map((b) => ({
       ...b,
-      imageUrl: b.image_path ? db.storage.from(PHOTO_BUCKET).getPublicUrl(b.image_path).data.publicUrl : '',
+      imageUrl: !b.image_path
+        ? ''
+        : b.image_path.startsWith('/billboards/')
+          ? b.image_path
+          : db.storage.from(PHOTO_BUCKET).getPublicUrl(b.image_path).data.publicUrl,
     })),
   }
 }
