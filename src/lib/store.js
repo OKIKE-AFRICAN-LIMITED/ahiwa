@@ -170,7 +170,8 @@ function mapBillboard(row) {
     cta: row.cta,
     link: row.link ?? '',
     color: row.color,
-    imageUrl: row.image_path ? photoUrl(row.image_path) : '',
+    // a picture shipped with the site (public/billboards) or one an admin uploaded
+    imageUrl: row.image_path ? (row.image_path.startsWith('/billboards/') ? row.image_path : photoUrl(row.image_path)) : '',
   }
 }
 
