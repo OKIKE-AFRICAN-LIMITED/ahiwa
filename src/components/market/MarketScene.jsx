@@ -37,13 +37,9 @@ export default function MarketScene({ slots, billboards = [], quality = 'high', 
       camera={{ fov: 70, near: 0.1, far: 200 }}
       className="market-canvas"
     >
-      {/* If the frame rate drops, lower the resolution; raise it again when there's room. */}
-      <PerformanceMonitor
-        onDecline={() => setDpr(q.dpr[0])}
-        onIncline={() => setDpr(q.dpr[1])}
-        flipflops={3}
-        onFallback={() => setDpr(1)}
-      />
+      {/* If the frame rate drops, lower the resolution once and keep it there:
+          switching back and forth makes the whole picture jump in sharpness. */}
+      <PerformanceMonitor onDecline={() => setDpr(q.dpr[0])} flipflops={1} onFallback={() => setDpr(q.dpr[0])} />
       <DayCycle q={q} />
       {/* The market waits for its textures (about half a megabyte), then shows. */}
       <Suspense fallback={null}>

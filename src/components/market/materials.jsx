@@ -7,6 +7,7 @@
 // get the matching "normal" pictures, which give each surface its bumps and
 // grain in the light; phones skip them to stay light.
 import { useTexture } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { SurfaceContext } from './surfaces.js'
@@ -20,17 +21,18 @@ const NORMAL = Object.fromEntries(NAMES.map((n) => [`${n}N`, `/textures/${n}-nor
 export default function MarketTextures({ normals, children }) {
   const urls = useMemo(() => (normals ? { ...COLOR, ...NORMAL } : COLOR), [normals])
   const loaded = useTexture(urls)
+  const maxAniso = useThree((st) => st.gl.capabilities?.getMaxAnisotropy?.() ?? 8)
   const value = useMemo(() => {
     const out = {}
     for (const [key, tex] of Object.entries(loaded)) {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-      tex.anisotropy = 8
+      tex.anisotropy = maxAniso // the sharpest the device offers, so paving doesn't shimmer
       tex.colorSpace = key.endsWith('N') ? THREE.NoColorSpace : THREE.SRGBColorSpace
       tex.needsUpdate = true
       out[key] = tex
     }
     return out
-  }, [loaded])
+  }, [loaded, maxAniso])
   return <SurfaceContext.Provider value={value}>{children}</SurfaceContext.Provider>
 }
 
