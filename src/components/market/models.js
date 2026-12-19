@@ -11,6 +11,7 @@ export const MODELS = {
   bollard: '/models/bollard-lamp.glb',
   paperLantern: '/models/paper-lantern.glb',
   stallFrame: '/models/stall-frame.glb',
+  people: '/models/people.glb',
 }
 
 // A model's meshes as plain geometries, keyed by the name of the material each

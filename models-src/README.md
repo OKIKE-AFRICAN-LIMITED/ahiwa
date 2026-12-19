@@ -8,6 +8,8 @@ Python module (`pip install bpy`), no hand editing:
     python showcase1.py day|dusk   # pictures of set 1 together
     python stall.py        # stall-frame.glb (platform, posts, braces, counter, crates)
     python showcase2.py    # a picture of a street with stalls, verges and lamps
+    python people.py       # people.glb: body parts for the crowd, each in a unit box
+    python showcase3.py    # a picture of a few people posed as the site poses them
 
 They write to `out/` beside the scripts (change the paths at the top if needed).
 Each model keeps a material name per part (stone, water, water_fall,
