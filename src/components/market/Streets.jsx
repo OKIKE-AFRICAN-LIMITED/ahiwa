@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
@@ -17,6 +17,7 @@ import {
   outsideDistance,
 } from '../../data/market.js'
 import { glow } from './glow.js'
+import { MODELS, useModelParts, waterFallMaterial, waterPoolMaterial } from './models.js'
 import { Bench, Palm, ShadeTree } from './Hall.jsx'
 import { useRawTexture, useSurface } from './surfaces.js'
 import { paintedWallTexture, pillarTexture, streetSignTexture, worldUV } from './textures.js'
@@ -301,71 +302,90 @@ function StringLights() {
     )
     return list
   }, [])
-  const ref = useRef()
-  useInstances(ref, lanterns, (l, m) => m.makeScale(1, 1.35, 1).setPosition(l.p))
   return (
     <group>
       <mesh geometry={ropes}>
         <meshStandardMaterial color="#2b1d14" />
       </mesh>
-      <instancedMesh ref={ref} args={[undefined, undefined, lanterns.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.17, 10, 8]} />
+      <PaperLanterns items={lanterns} scale={0.85} />
+    </group>
+  )
+}
+
+// Paper lanterns, modelled in Blender: a ribbed body that glows in its own
+// colour, dark caps top and bottom and a gold tassel. One draw for each part,
+// however many lanterns there are.
+function PaperLanterns({ items, scale = 1 }) {
+  const parts = useModelParts(MODELS.paperLantern)
+  const body = useRef()
+  const caps = useRef()
+  const tassels = useRef()
+  const place = useCallback((l, m) => m.makeScale(scale, scale, scale).setPosition(l.p), [scale])
+  useInstances(body, items, place)
+  const plain = useMemo(() => items.map((l) => ({ p: l.p })), [items])
+  useInstances(caps, plain, place)
+  useInstances(tassels, plain, place)
+  const one = (name) => parts[name]?.[0]?.geometry
+  return (
+    <group>
+      <instancedMesh ref={body} args={[one('lantern_paper'), undefined, items.length]} frustumCulled={false}>
         <meshBasicMaterial ref={glow} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={caps} args={[one('lantern_cap'), undefined, items.length]} frustumCulled={false}>
+        <meshStandardMaterial color="#2b1d14" roughness={0.6} />
+      </instancedMesh>
+      <instancedMesh ref={tassels} args={[one('tassel'), undefined, items.length]} frustumCulled={false}>
+        <meshStandardMaterial color="#f2c14e" roughness={0.7} />
       </instancedMesh>
     </group>
   )
 }
 
-// Fountain Corner's fountain: a round stone basin, a bowl on a pedestal and
-// water spilling over into the pool, with ripples running out.
+// Fountain Corner's fountain, modelled in Blender: a stone basin with a band
+// of teal tiles, two bowls on turned pedestals and a brass spout. Sheets of
+// water run down from each bowl, the pools shimmer and rings spread out.
 function Fountain({ decor }) {
-  const { x, z, r } = FOUNTAIN
-  const seg = decor ? 40 : 20
+  const { x, z } = FOUNTAIN
+  const parts = useModelParts(MODELS.fountain)
+  const plaster = useSurface('plaster', 1, 1)
+  const fall = useMemo(() => waterFallMaterial(), [])
+  const pool = useMemo(() => waterPoolMaterial(), [])
   const ripple = useRef()
+  const fallMesh = useRef()
+  const poolMesh = useRef()
   useFrame(({ clock }) => {
+    const now = clock.elapsedTime
+    if (fallMesh.current) fallMesh.current.material.uniforms.uTime.value = now
+    if (poolMesh.current) poolMesh.current.material.uniforms.uTime.value = now
     if (!ripple.current) return
-    const t = (clock.elapsedTime * 0.45) % 1
-    ripple.current.scale.setScalar(0.55 + t * 1.25)
-    ripple.current.material.opacity = 0.45 * (1 - t)
+    const t = (now * 0.45) % 1
+    ripple.current.scale.setScalar(1.45 + t * 0.45)
+    ripple.current.material.opacity = 0.4 * (1 - t)
   })
+  const solid = {
+    stone: { color: '#e6dbc6', roughness: 0.9, ...plaster },
+    stone_dark: { color: '#c9b99c', roughness: 0.92, ...plaster },
+    teal_tile: { color: '#0f766e', roughness: 0.35 },
+    brass: { color: '#c9a227', roughness: 0.35, metalness: 0.9 },
+  }
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[r, r + 0.15, 0.6, seg]} />
-        <meshStandardMaterial color="#cdbfa6" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.61, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[r - 0.25, r + 0.02, seg]} />
-        <meshStandardMaterial color="#0f766e" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.56, 0]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[r - 0.25, seg]} />
-        <meshStandardMaterial color="#2f86a8" roughness={0.08} metalness={0.2} emissive="#0b3b52" emissiveIntensity={0.25} />
-      </mesh>
-      <mesh ref={ripple} position={[0, 0.575, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[1, 1.06, seg]} />
+      {Object.entries(solid).flatMap(([name, look]) =>
+        (parts[name] ?? []).map((p) => (
+          <mesh key={p.node + name} geometry={p.geometry} castShadow={decor} receiveShadow>
+            <meshStandardMaterial {...look} />
+          </mesh>
+        )),
+      )}
+      {(parts.water ?? []).map((p, i) => (
+        <mesh key={p.node} ref={i === 0 ? poolMesh : undefined} geometry={p.geometry} material={pool} renderOrder={3} />
+      ))}
+      {(parts.water_fall ?? []).map((p, i) => (
+        <mesh key={p.node} ref={i === 0 ? fallMesh : undefined} geometry={p.geometry} material={fall} renderOrder={4} />
+      ))}
+      <mesh ref={ripple} position={[0, 0.63, 0]} rotation-x={-Math.PI / 2} renderOrder={5}>
+        <ringGeometry args={[1, 1.05, decor ? 48 : 24]} />
         <meshBasicMaterial color="#e6f7ff" transparent depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 1.15, 0]} castShadow>
-        <cylinderGeometry args={[0.28, 0.4, 1.3, 12]} />
-        <meshStandardMaterial color="#e2d6bf" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 1.85, 0]} castShadow>
-        <cylinderGeometry args={[1, 0.55, 0.32, seg]} />
-        <meshStandardMaterial color="#e2d6bf" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 2.02, 0]} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.88, seg]} />
-        <meshStandardMaterial color="#3a95b8" roughness={0.08} />
-      </mesh>
-      <mesh position={[0, 2.35, 0]}>
-        <sphereGeometry args={[0.2, 12, 10]} />
-        <meshStandardMaterial color="#0f766e" roughness={0.5} />
-      </mesh>
-      {/* the sheet of water falling from the bowl's rim into the pool */}
-      <mesh position={[0, 1.27, 0]}>
-        <cylinderGeometry args={[1.02, 1.35, 1.16, seg, 1, true]} />
-        <meshStandardMaterial color="#cfeeff" transparent opacity={0.32} roughness={0.1} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
     </group>
   )
@@ -398,16 +418,11 @@ function LanternTree({ decor }) {
       }),
     [],
   )
-  const ref = useRef()
-  useInstances(ref, lanterns, (l, m) => m.makeScale(1, 1.35, 1).setPosition(l.p))
   return (
     <group position={[LANTERN_TREE.x, 0, LANTERN_TREE.z]}>
       <Seat radius={LANTERN_TREE.seat} decor={decor} />
       <ShadeTree decor={decor} />
-      <instancedMesh ref={ref} args={[undefined, undefined, lanterns.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.2, 10, 8]} />
-        <meshBasicMaterial ref={glow} toneMapped={false} />
-      </instancedMesh>
+      <PaperLanterns items={lanterns} scale={1} />
     </group>
   )
 }

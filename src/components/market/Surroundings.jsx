@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { HALL, LAMPS, PAVING, SQUARE, UMBRELLAS, outsideDistance } from '../../data/market.js'
+import { BOLLARDS, HALL, LAMPS, PAVING, SQUARE, UMBRELLAS, outsideDistance } from '../../data/market.js'
 import { glow, nightOnly } from './glow.js'
+import { MODELS, useModelParts } from './models.js'
 import { useSurface } from './surfaces.js'
 import { blobTexture, buildingTexture, lightPoolTexture } from './textures.js'
 
@@ -146,51 +147,48 @@ function armDirection(l) {
   return best
 }
 
-// Street lamps: a green pole, an arm reaching over the walkway and a warm
-// glowing lantern. The glow is the lantern's own colour, not a real light,
-// so lamps cost nothing extra to draw.
+// Street lamps, modelled in Blender: a turned green pole on a plinth, a
+// curled arm and a six-sided lantern. The glow is the lantern's own colour,
+// not a real light, so lamps cost nothing extra to draw. Short lamps stand
+// round the fountain, the lantern tree and the baobab.
 function Lamps() {
-  const poles = useRef()
-  const arms = useRef()
-  const heads = useRef()
-  const bulbs = useRef()
+  const lamp = useModelParts(MODELS.streetLamp, Math.PI)
+  const short = useModelParts(MODELS.bollard)
+  const bodies = useRef()
+  const glass = useRef()
   const pools = useRef()
+  const shortBodies = useRef()
+  const shortGlass = useRef()
   const n = LAMPS.length
   const pool = useMemo(() => lightPoolTexture(), [])
+  const one = (parts, name) => parts[name]?.[0]?.geometry
 
   useLayoutEffect(() => {
+    const lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
     LAMPS.forEach((l, i) => {
       // the arm reaches towards the middle of the walkway the lamp stands by
       const { dx, dz } = armDirection(l)
-      const yaw = Math.atan2(dx, dz)
-      q.setFromAxisAngle(Y, yaw)
-      poles.current.setMatrixAt(i, m4.compose(v.set(l.x, 2.1, l.z), q, s.set(1, 1, 1)))
-      arms.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.45, 4.15, l.z + dz * 0.45), q, s.set(1, 1, 1)))
-      heads.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.95, l.z + dz * 0.9), q, s.set(1, 1, 1)))
-      bulbs.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 3.78, l.z + dz * 0.9), q, s.set(1, 1, 1)))
+      q.setFromAxisAngle(Y, Math.atan2(dx, dz))
+      m4.compose(v.set(l.x, 0, l.z), q, s.set(1, 1, 1))
+      bodies.current.setMatrixAt(i, m4)
+      glass.current.setMatrixAt(i, m4)
       // a pool of warm light on the ground under the lantern, shown at night
-      const lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
-      pools.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.9, 0.04, l.z + dz * 0.9), lay, s.set(7, 7, 1)))
+      pools.current.setMatrixAt(i, m4.compose(v.set(l.x + dx * 0.92, 0.04, l.z + dz * 0.92), lay, s.set(7, 7, 1)))
     })
-    ;[poles, arms, heads, bulbs, pools].forEach((r) => (r.current.instanceMatrix.needsUpdate = true))
+    BOLLARDS.forEach((b, i) => {
+      m4.compose(v.set(b.x, 0, b.z), q.identity(), s.set(1, 1, 1))
+      shortBodies.current.setMatrixAt(i, m4)
+      shortGlass.current.setMatrixAt(i, m4)
+    })
+    ;[bodies, glass, pools, shortBodies, shortGlass].forEach((r) => (r.current.instanceMatrix.needsUpdate = true))
   }, [])
 
   return (
     <group>
-      <instancedMesh ref={poles} args={[undefined, undefined, n]} castShadow>
-        <cylinderGeometry args={[0.06, 0.09, 4.2, 8]} />
-        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
+      <instancedMesh ref={bodies} args={[one(lamp, 'metal_green'), undefined, n]} castShadow frustumCulled={false}>
+        <meshStandardMaterial color="#1f4d3a" roughness={0.45} metalness={0.5} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[undefined, undefined, n]}>
-        <boxGeometry args={[0.06, 0.06, 0.95]} />
-        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
-      </instancedMesh>
-      <instancedMesh ref={heads} args={[undefined, undefined, n]}>
-        <cylinderGeometry args={[0.08, 0.26, 0.28, 8]} />
-        <meshStandardMaterial color="#1f4d3a" roughness={0.5} metalness={0.4} />
-      </instancedMesh>
-      <instancedMesh ref={bulbs} args={[undefined, undefined, n]}>
-        <sphereGeometry args={[0.13, 10, 8]} />
+      <instancedMesh ref={glass} args={[one(lamp, 'lamp_glow'), undefined, n]} frustumCulled={false}>
         <meshStandardMaterial ref={glow} color="#fff6d8" emissive="#ffcf70" emissiveIntensity={2.4} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={pools} args={[undefined, undefined, n]} frustumCulled={false} renderOrder={2}>
@@ -204,6 +202,12 @@ function Lamps() {
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
+      </instancedMesh>
+      <instancedMesh ref={shortBodies} args={[one(short, 'metal_green'), undefined, BOLLARDS.length]} castShadow frustumCulled={false}>
+        <meshStandardMaterial color="#1f4d3a" roughness={0.45} metalness={0.5} />
+      </instancedMesh>
+      <instancedMesh ref={shortGlass} args={[one(short, 'lamp_glow'), undefined, BOLLARDS.length]} frustumCulled={false}>
+        <meshStandardMaterial ref={glow} color="#fff6d8" emissive="#ffcf70" emissiveIntensity={1.8} toneMapped={false} />
       </instancedMesh>
     </group>
   )

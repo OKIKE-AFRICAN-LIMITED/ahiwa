@@ -13,9 +13,13 @@ import Surroundings, { GroundShade } from './Surroundings.jsx'
 import Billboards from './Billboards.jsx'
 import MarketTextures from './materials.jsx'
 import { setGlow, setNight } from './glow.js'
+import { preloadModels } from './models.js'
 
 // The finishing effects load only on devices that use them.
 const Effects = lazy(() => import('./Effects.jsx'))
+
+// Start fetching the Blender models as soon as this file loads.
+preloadModels()
 
 // Shared between the shadow baker and the stall culling on phones: while a
 // shadow is being drawn, every stall shows, so all of them cast one.
