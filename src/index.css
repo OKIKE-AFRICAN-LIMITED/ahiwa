@@ -307,3 +307,8 @@ h1, h2 { line-height: 1.15; }
 .scene-error { z-index: 6; background: var(--paper); }
 .market__bar { z-index: 10; }
 .near-card, .hint, .joystick { z-index: 8; }
+.shop-hero .sample-badge { margin: 0 0 0 0.5rem; vertical-align: middle; }
+.shops-page h1, .info h1 { margin: 0.4rem 0 0; }
+.shops-page > p { margin: 0; }
+/* If the 3D can't start, hide the loading screen so the message shows clearly. */
+.market:has(.scene-error) .scene-loading { display: none; }
